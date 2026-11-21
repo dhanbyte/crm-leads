@@ -24,10 +24,10 @@ export const INITIAL_CALL_LOGS: CallLog[] = [];
 
 export const INITIAL_SHEET_CONFIG: SheetConfig = {
   id: 'sheet-config-1',
-  name: 'Ecommerce Seller Campaign Leads',
-  spreadsheetId: '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ',
+  name: 'Rajasthan Client Ads Leads',
+  spreadsheetId: '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
   sheetName: 'Sheet1',
-  csvUrl: 'https://docs.google.com/spreadsheets/d/1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ/export?format=csv',
+  csvUrl: 'https://docs.google.com/spreadsheets/d/1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME/export?format=csv',
   fieldMapping: {
     nameColumn: 'full_name',
     phoneColumn: 'phone_number',
@@ -35,9 +35,9 @@ export const INITIAL_SHEET_CONFIG: SheetConfig = {
     sourceColumn: 'form_name'
   },
   customQuestionColumns: [
-    'Aap Kis Platform Par Selling Shuru Karna Chahte Hain',
-    'Kya Aapke Paas Gst Registration Hai',
-    'Kya Aapke Paas Seller Account Hai'
+    'Do You Have A Gst Number',
+    'Which Platform Do You Sell On Or Plan To Sell On',
+    'Are You Based In Rajasthan'
   ],
   autoAssignEnabled: true,
   selectedStaffIds: [],

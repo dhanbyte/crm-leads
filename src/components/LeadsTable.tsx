@@ -85,7 +85,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
   const [sellerAccFilter, setSellerAccFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'date' | 'calls' | 'name'>('date');
   const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
-  const [sheetTabFilter, setSheetTabFilter] = useState<'all' | 'new_sheet' | 'old_sheet'>('all');
+  const [sheetTabFilter, setSheetTabFilter] = useState<'all' | 'new_sheet' | 'old_sheet'>('new_sheet');
 
   // Staff View Scope: 'my_assigned' | 'all_loaded' | 'unassigned'
   const [staffScope, setStaffScope] = useState<'my_assigned' | 'all_loaded' | 'unassigned'>('my_assigned');
@@ -142,6 +142,15 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
   const oldSheetCount = useMemo(() => {
     return accessibleLeads.filter(l => isOldSheetLead(l)).length;
   }, [accessibleLeads]);
+
+  // Leads scoped to active sheet selection for status pills & pipeline counts
+  const scopedLeadsForStatus = useMemo(() => {
+    return accessibleLeads.filter(l => {
+      if (sheetTabFilter === 'new_sheet') return isNewSheetLead(l);
+      if (sheetTabFilter === 'old_sheet') return isOldSheetLead(l);
+      return true;
+    });
+  }, [accessibleLeads, sheetTabFilter]);
 
   // Apply search and dropdown filters
   const filteredLeads = useMemo(() => {
@@ -526,7 +535,39 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Tab 1: All Leads */}
+          {/* Tab 1: Nayi Sheet Leads (Ecommerce) - Default Active */}
+          <button
+            type="button"
+            onClick={() => setSheetTabFilter('new_sheet')}
+            className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+              sheetTabFilter === 'new_sheet'
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30 scale-102 ring-2 ring-emerald-300'
+                : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 border border-emerald-500/30'
+            }`}
+          >
+            <span>🛒 Nayi Sheet Leads</span>
+            <span className="rounded-full px-2 py-0.5 text-[10px] font-black bg-emerald-900/80 text-emerald-200 border border-emerald-700/50">
+              {newSheetCount}
+            </span>
+          </button>
+
+          {/* Tab 2: Purani Sheet Leads (Amazon Archive) */}
+          <button
+            type="button"
+            onClick={() => setSheetTabFilter('old_sheet')}
+            className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+              sheetTabFilter === 'old_sheet'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30 scale-102 ring-2 ring-amber-300'
+                : 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 border border-amber-500/30'
+            }`}
+          >
+            <span>📦 Purani Sheet Archive (Hidden)</span>
+            <span className="rounded-full px-2 py-0.5 text-[10px] font-black bg-amber-900/80 text-amber-200 border border-amber-700/50">
+              {oldSheetCount}
+            </span>
+          </button>
+
+          {/* Tab 3: All Combined Leads */}
           <button
             type="button"
             onClick={() => setSheetTabFilter('all')}
@@ -543,38 +584,6 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
               {accessibleLeads.length}
             </span>
           </button>
-
-          {/* Tab 2: Nayi Sheet Leads (Ecommerce) */}
-          <button
-            type="button"
-            onClick={() => setSheetTabFilter('new_sheet')}
-            className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              sheetTabFilter === 'new_sheet'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30 scale-102 ring-2 ring-emerald-300'
-                : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 border border-emerald-500/30'
-            }`}
-          >
-            <span>🛒 Nayi Sheet Leads (Ecommerce)</span>
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-black bg-emerald-900/80 text-emerald-200 border border-emerald-700/50">
-              {newSheetCount}
-            </span>
-          </button>
-
-          {/* Tab 3: Purani Sheet Leads (Amazon Archive) */}
-          <button
-            type="button"
-            onClick={() => setSheetTabFilter('old_sheet')}
-            className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              sheetTabFilter === 'old_sheet'
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30 scale-102 ring-2 ring-amber-300'
-                : 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 border border-amber-500/30'
-            }`}
-          >
-            <span>📦 Purani Sheet Leads (Amazon Archive)</span>
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-black bg-amber-900/80 text-amber-200 border border-amber-700/50">
-              {oldSheetCount}
-            </span>
-          </button>
         </div>
       </div>
 
@@ -583,14 +592,14 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
         
         <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {[
-            { id: 'all', label: currentUser.role === 'admin' ? 'All Leads' : 'My Leads', count: accessibleLeads.length },
-            { id: 'new', label: 'New', count: accessibleLeads.filter(l => l.status === 'new').length },
-            { id: 'contacted', label: 'Contacted', count: accessibleLeads.filter(l => l.status === 'contacted').length },
-            { id: 'interested', label: 'Interested ⭐', count: accessibleLeads.filter(l => l.status === 'interested').length },
-            { id: 'followup', label: 'Follow-ups', count: accessibleLeads.filter(l => l.status === 'followup').length },
-            { id: 'call_not_picked', label: 'Call Not Picked 📵', count: accessibleLeads.filter(l => l.status === 'call_not_picked').length },
-            { id: 'won', label: 'Won / Sales', count: accessibleLeads.filter(l => l.status === 'won').length },
-            { id: 'not_interested', label: 'Not Interested', count: accessibleLeads.filter(l => l.status === 'not_interested').length },
+            { id: 'all', label: currentUser.role === 'admin' ? 'All Leads' : 'My Leads', count: scopedLeadsForStatus.length },
+            { id: 'new', label: 'New', count: scopedLeadsForStatus.filter(l => l.status === 'new').length },
+            { id: 'contacted', label: 'Contacted', count: scopedLeadsForStatus.filter(l => l.status === 'contacted').length },
+            { id: 'interested', label: 'Interested ⭐', count: scopedLeadsForStatus.filter(l => l.status === 'interested').length },
+            { id: 'followup', label: 'Follow-ups', count: scopedLeadsForStatus.filter(l => l.status === 'followup').length },
+            { id: 'call_not_picked', label: 'Call Not Picked 📵', count: scopedLeadsForStatus.filter(l => l.status === 'call_not_picked').length },
+            { id: 'won', label: 'Won / Sales', count: scopedLeadsForStatus.filter(l => l.status === 'won').length },
+            { id: 'not_interested', label: 'Not Interested', count: scopedLeadsForStatus.filter(l => l.status === 'not_interested').length },
           ].map((tab) => (
             <button
               key={tab.id}

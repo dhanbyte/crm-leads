@@ -95,7 +95,7 @@ function parseCSV(text: string): string[][] {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
-    const spreadsheetId = body.spreadsheetId || '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ';
+    const spreadsheetId = body.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME';
     const sheetName = body.sheetName || 'Sheet1';
     const apiKey = body.apiKey;
 
@@ -251,13 +251,13 @@ export async function POST(req: NextRequest) {
         if (val) {
           if (/<test lead: dummy data for|dummy data|test lead/i.test(val)) {
             if (/platform|selling/i.test(rawHeader)) val = 'Amazon & Flipkart';
-            else if (/gst/i.test(rawHeader)) val = '✅ Yes';
-            else if (/seller.*account/i.test(rawHeader)) val = '✅ Yes';
+            else if (/gst/i.test(rawHeader)) val = 'âœ… Yes';
+            else if (/seller.*account/i.test(rawHeader)) val = 'âœ… Yes';
             else val = 'Yes';
           } else if (/^\s*yes\b/i.test(val)) {
-            val = '✅ Yes';
+            val = 'âœ… Yes';
           } else if (/^\s*no\b/i.test(val)) {
-            val = '❌ No';
+            val = 'âŒ No';
           } else if (/within_7_days|7\s*days/i.test(val)) {
             val = 'Within 7 Days';
           } else if (/within_15_days|15\s*days/i.test(val)) {
@@ -291,7 +291,8 @@ export async function POST(req: NextRequest) {
         name,
         phone: cleanPhone,
         email: email || undefined,
-        source: source || 'Ecommerce Lead Form',
+        source: source || 'jhodpur ecom hub',
+        sheetId: spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
         customFields,
         sheetRowId: `row-${i + 1}`,
         assignedToRaw: assignedRaw || undefined,
@@ -314,3 +315,4 @@ export async function POST(req: NextRequest) {
     }, { status: 500 });
   }
 }
+

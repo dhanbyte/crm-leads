@@ -39,6 +39,7 @@ export interface Lead {
   email?: string;
   source: string; // e.g. "Google Sheet", "Website Form", "Facebook Ads", "Manual"
   sheetRowId?: string;
+  sheetId?: string;
   
   // Custom Dynamic Q&A from Google Sheets/Form
   customFields: Record<string, string>; // { "Budget": "₹50,000", "Requirement": "CRM App", "Time": "Evening" }

@@ -182,30 +182,62 @@ export function getLeadSellerAccount(lead?: any | null): string | null {
 }
 
 /**
- * Detects whether a lead originates from the New Sheet (ecommers form, PRIVRY, Ecommerce Lead Form, etc.)
+ * Detects whether a lead originates from the New Sheet (new Rajasthan leads form)
+ * New sheet ID: 1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME
+ * Form Name: "jhodpur ecom hub" / Campaign: "jhodpur leads ecom hub"
+ * Identified by: sheetId, Jodhpur source, or new sheet question keys
  */
 export function isNewSheetLead(lead?: any | null): boolean {
   if (!lead) return false;
-  const src = (lead.source || '').toLowerCase();
+
+  // 1. Explicit sheetId match
+  if (lead.sheetId === '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME') {
+    return true;
+  }
+  if (lead.sheetId && lead.sheetId !== '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME') {
+    return false;
+  }
+
+  const cf = lead.customFields || {};
+  const cfKeys = Object.keys(cf).join(' ').toLowerCase();
+
+  // 2. If it has old Amazon archive questions, it belongs to the old sheet
   if (
-    src.includes('ecomm') || 
-    src.includes('privry') || 
-    src.includes('ecommerce') || 
-    src.includes('facebook') || 
-    src.includes('meta')
+    cfKeys.includes('amazon business') || 
+    cfKeys.includes('gst registration') || 
+    cfKeys.includes('currently selling on') ||
+    cfKeys.includes('aap_kis_platform')
+  ) {
+    return false;
+  }
+
+  const src = (lead.source || '').toLowerCase();
+
+  // 3. Old Amazon source
+  if (src.includes('amazon') && !src.includes('jhodpur') && !src.includes('jodhpur')) {
+    return false;
+  }
+
+  // 4. Jodhpur lead form from the new sheet
+  if (src.includes('jhodpur') || src.includes('jodhpur')) {
+    return true;
+  }
+
+  // 5. Questions unique to the new sheet
+  if (
+    cfKeys.includes('gst number') ||
+    cfKeys.includes('gst_number') ||
+    cfKeys.includes('plan to sell') ||
+    cfKeys.includes('sell on or plan')
   ) {
     return true;
   }
-  const cf = lead.customFields || {};
-  for (const k of Object.keys(cf)) {
-    if (/aap_kis_platform|selling.*shuru|shuru.*karna|platform.*selling/i.test(k)) {
-      return true;
-    }
-  }
-  // Meta dummy test leads generated from new sheet
+
+  // 6. Test dummy leads from the new sheet
   if (typeof lead.id === 'string' && lead.id.startsWith('lead_sheet_98765432')) {
     return true;
   }
+
   return false;
 }
 

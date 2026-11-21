@@ -79,7 +79,7 @@ export const Header: React.FC<HeaderProps> = ({ searchQuery, setSearchQuery }) =
       const res = await fetch('/api/sheets/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spreadsheetId: sheetConfig.spreadsheetId || '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ' })
+        body: JSON.stringify({ spreadsheetId: sheetConfig.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME' })
       });
       const data = await res.json();
       if (data.success && data.leads) {

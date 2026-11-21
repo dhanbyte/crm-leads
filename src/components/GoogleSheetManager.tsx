@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import { useCRM } from '@/context/CRMContext';
@@ -67,18 +67,18 @@ export const GoogleSheetManager: React.FC = () => {
       const res = await fetch('/api/sheets/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spreadsheetId: sheetConfig.spreadsheetId || '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ' })
+        body: JSON.stringify({ spreadsheetId: sheetConfig.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME' })
       });
       const data = await res.json();
       if (data.success && data.leads) {
         const syncRes = await syncGoogleSheet(data.leads);
-        setSyncStatus(`✓ Successfully fetched and loaded ${data.count} live leads from your Google Sheet!`);
+        setSyncStatus(`âœ“ Successfully fetched and loaded ${data.count} live leads from your Google Sheet!`);
       } else {
         const syncRes = await syncGoogleSheet();
-        setSyncStatus(`✓ ${syncRes.message}`);
+        setSyncStatus(`âœ“ ${syncRes.message}`);
       }
     } catch (e: any) {
-      setSyncStatus(`❌ Sync notice: ${e?.message || 'Sheet checked'}`);
+      setSyncStatus(`âŒ Sync notice: ${e?.message || 'Sheet checked'}`);
     } finally {
       setIsSyncing(false);
     }
@@ -135,14 +135,14 @@ export const GoogleSheetManager: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Connected Sheet ID: <code className="bg-white px-2 py-0.5 rounded-lg border border-slate-200 text-blue-600 font-mono text-[11px]">{sheetConfig.spreadsheetId || '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ'}</code>
+                Connected Sheet ID: <code className="bg-white px-2 py-0.5 rounded-lg border border-slate-200 text-blue-600 font-mono text-[11px]">{sheetConfig.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME'}</code>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <a
-              href={`https://docs.google.com/spreadsheets/d/${sheetConfig.spreadsheetId || '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ'}/edit?usp=sharing`}
+              href={`https://docs.google.com/spreadsheets/d/${sheetConfig.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME'}/edit?usp=sharing`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-xs"
@@ -157,7 +157,7 @@ export const GoogleSheetManager: React.FC = () => {
               className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-pink-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/25 hover:opacity-90 active:scale-95 disabled:opacity-50 transition-all"
             >
               <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>{isSyncing ? 'Fetching All Leads...' : '🔄 Scan Google Sheet Now'}</span>
+              <span>{isSyncing ? 'Fetching All Leads...' : 'ðŸ”„ Scan Google Sheet Now'}</span>
             </button>
           </div>
         </div>
@@ -170,7 +170,7 @@ export const GoogleSheetManager: React.FC = () => {
         )}
       </div>
 
-      {/* 🌟 SUPER ADMIN TELECALLER DISTRIBUTION POOL */}
+      {/* ðŸŒŸ SUPER ADMIN TELECALLER DISTRIBUTION POOL */}
       <div className="rounded-3xl border border-blue-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
@@ -179,7 +179,7 @@ export const GoogleSheetManager: React.FC = () => {
               Staff Selection for Auto Lead Distribution Pool
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Jitne bhi staff members yahan <strong>🟢 Active</strong> aur <strong>IN POOL</strong> honge, aage aane wali Google Sheet leads sirf unhi me <strong>Equal Round-Robin</strong> order me distribute hongi. Inactive staff par 0 leads jayegi.
+              Jitne bhi staff members yahan <strong>ðŸŸ¢ Active</strong> aur <strong>IN POOL</strong> honge, aage aane wali Google Sheet leads sirf unhi me <strong>Equal Round-Robin</strong> order me distribute hongi. Inactive staff par 0 leads jayegi.
             </p>
           </div>
 
@@ -192,7 +192,7 @@ export const GoogleSheetManager: React.FC = () => {
                 title="Saari leads sabhi active pool staff me 100% equal divide karein"
               >
                 <Zap className="h-3.5 w-3.5" />
-                <span>⚖️ Distribute Leads Equally (Round-Robin)</span>
+                <span>âš–ï¸ Distribute Leads Equally (Round-Robin)</span>
               </button>
 
               <button
@@ -263,7 +263,7 @@ export const GoogleSheetManager: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-900 truncate">{staff.name}</p>
                         <p className="text-[10px] text-slate-500 font-medium">
-                          {staff.assignedCount} leads assigned • {staff.callsCount || 0} calls
+                          {staff.assignedCount} leads assigned â€¢ {staff.callsCount || 0} calls
                         </p>
                       </div>
                     </div>
@@ -296,7 +296,7 @@ export const GoogleSheetManager: React.FC = () => {
                           : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
                       }`}
                     >
-                      {isEligibleForDistribution ? '🟢 Ready for Leads' : !staff.isActive ? '⏸️ Inactive (0 leads)' : '🚫 Excluded from Pool'}
+                      {isEligibleForDistribution ? 'ðŸŸ¢ Ready for Leads' : !staff.isActive ? 'â¸ï¸ Inactive (0 leads)' : 'ðŸš« Excluded from Pool'}
                     </button>
                   </div>
                 </div>
@@ -324,7 +324,7 @@ export const GoogleSheetManager: React.FC = () => {
               </label>
               <div className="grid grid-cols-4 gap-2">
                 {[
-                  { label: '1 Min ⭐', val: 1 },
+                  { label: '1 Min â­', val: 1 },
                   { label: '3 Mins', val: 3 },
                   { label: '5 Mins', val: 5 },
                   { label: '10 Mins', val: 10 },
@@ -366,11 +366,11 @@ export const GoogleSheetManager: React.FC = () => {
                     csvUrl: `https://docs.google.com/spreadsheets/d/${val}/export?format=csv`
                   });
                 }}
-                placeholder="1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ or paste full Sheet link"
+                placeholder="1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME or paste full Sheet link"
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-mono font-bold text-blue-700 focus:border-blue-500 focus:outline-none"
               />
               <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                💡 Tip: You can paste the complete Google Sheet link directly here. The CRM will automatically extract the ID!
+                ðŸ’¡ Tip: You can paste the complete Google Sheet link directly here. The CRM will automatically extract the ID!
               </p>
             </div>
 
@@ -396,7 +396,7 @@ export const GoogleSheetManager: React.FC = () => {
                       : 'bg-slate-100 text-slate-500 border-slate-200'
                   }`}
                 >
-                  {sheetConfig.autoAssignEnabled ? '⚡ Round-Robin ON' : '⏸️ Auto-Assign OFF'}
+                  {sheetConfig.autoAssignEnabled ? 'âš¡ Round-Robin ON' : 'â¸ï¸ Auto-Assign OFF'}
                 </button>
               </div>
             </div>
@@ -415,7 +415,7 @@ export const GoogleSheetManager: React.FC = () => {
                   key={idx}
                   className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-2 text-xs"
                 >
-                  <span className="text-slate-800 font-bold truncate">❓ {q}</span>
+                  <span className="text-slate-800 font-bold truncate">â“ {q}</span>
                   <button
                     onClick={() => handleRemoveQuestion(idx)}
                     className="text-slate-400 hover:text-rose-600 transition-colors p-1"
@@ -517,3 +517,4 @@ export const GoogleSheetManager: React.FC = () => {
     </div>
   );
 };
+

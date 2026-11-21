@@ -219,7 +219,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return digits.length >= 10 ? digits.slice(-10) : digits || phone;
   };
 
-  // Sync / Import Google Sheet — idempotent deduplication by phone key
+  // Sync / Import Google Sheet â€” idempotent deduplication by phone key
   const syncGoogleSheet = useCallback(async (customPayload?: Partial<Lead>[]): Promise<{ addedCount: number; message: string }> => {
     let addedCount = 0;
     const now = new Date().toISOString();
@@ -233,7 +233,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const res = await fetch('/api/sheets/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ' })
+          body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME' })
         });
         const data = await res.json();
         if (data.success && data.leads) {
@@ -302,16 +302,17 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         const existing = existingByPhoneKey.get(pKey) || existingById.get(deterministicId);
         if (existing) {
-          // Lead already exists — update assignment if unassigned or if it is untouched 'new' lead
+          // Lead already exists â€” update assignment if unassigned or if it is untouched 'new' lead
           const isUnassigned = !existing.assignedTo || existing.assignedTo.trim() === '' || existing.assignedTo.toLowerCase() === 'unassigned';
           const isUntouchedNew = existing.status === 'new' && (existing.totalCallsCount || 0) === 0;
           const shouldReassign = (isUnassigned || isUntouchedNew) && assignedId && existing.assignedTo !== assignedId;
 
           const modified: Lead = {
             ...existing,
+            sheetId: item.sheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
             customFields: { ...existing.customFields, ...(item.customFields || {}) },
             email: existing.email || item.email || '',
-            source: (existing.source && !/amazon seller/i.test(existing.source)) ? existing.source : (item.source || existing.source || 'Ecommerce Lead Form'),
+            source: item.source || existing.source || 'jhodpur ecom hub',
             assignedTo: shouldReassign ? assignedId : existing.assignedTo,
             assignedToName: shouldReassign ? assignedName : existing.assignedToName,
             assignedAt: shouldReassign ? now : existing.assignedAt,
@@ -323,10 +324,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Brand new lead from sheet — auto-assign immediately
           const newLead: Lead = {
             id: deterministicId,
+            sheetId: item.sheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
             name: item.name || 'Client',
             phone: item.phone,
             email: item.email || '',
-            source: item.source || 'Ecommerce Lead Form',
+            source: item.source || 'jhodpur ecom hub',
             customFields: item.customFields || {},
             assignedTo: assignedId,
             assignedToName: assignedName,
@@ -374,22 +376,22 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return {
       addedCount,
       message: addedCount > 0
-        ? `✅ ${addedCount} nayi leads add hui Google Sheet se!`
-        : `✓ Sheet synced. Koi nayi lead nahi mili (sab already CRM mein hain).`
+        ? `âœ… ${addedCount} nayi leads add hui Google Sheet se!`
+        : `âœ“ Sheet synced. Koi nayi lead nahi mili (sab already CRM mein hain).`
     };
   }, []);
 
-  // 🧹 Clean and Sync Database from Google Sheet (Strict Deduplication & Purge Old Mock/Duplicates)
-  // ⚠️ SAFE: Preserves all staff-set statuses, call history, assignments from Firestore
+  // ðŸ§¹ Clean and Sync Database from Google Sheet (Strict Deduplication & Purge Old Mock/Duplicates)
+  // âš ï¸ SAFE: Preserves all staff-set statuses, call history, assignments from Firestore
   const cleanAndSyncDatabaseFromSheet = useCallback(async (): Promise<{ totalCleanLeads: number; message: string }> => {
     const now = new Date().toISOString();
-    isSyncingRef.current = true; // 🛑 Pause Firestore listener to prevent 2084 leads re-pushing
+    isSyncingRef.current = true; // ðŸ›‘ Pause Firestore listener to prevent 2084 leads re-pushing
     try {
       // STEP 1: Fetch Google Sheet leads (source of truth for phone numbers & form answers)
       const res = await fetch('/api/sheets/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ' })
+        body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME' })
       });
       const data = await res.json();
       if (!data.success || !Array.isArray(data.leads)) {
@@ -399,7 +401,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const sheetLeads: Partial<Lead>[] = data.leads;
 
       // STEP 2: Fetch authoritative lead data from Firestore FIRST (has all staff statuses/calls/assignments)
-      // Do NOT use stale React state — always read from DB to get latest staff work
+      // Do NOT use stale React state â€” always read from DB to get latest staff work
       const firestoreLeads = await fetchAllLeadsFromFirestore();
 
       // STEP 3: Build existingMap from Firestore leads (most trusted source)
@@ -475,6 +477,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // ✅ PRESERVE: Keep all telecaller work (status, calls, notes)
           cleanedList.push({
             ...existing,                        // All staff data: status, calls, notes
+            sheetId: '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
+            source: item.source || existing.source || 'jhodpur ecom hub',
             assignedTo: assignedId || null,
             assignedToName: assignedName,
             id: deterministicId,                // Normalize ID
@@ -501,10 +505,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           cleanedList.push({
             id: deterministicId,
+            sheetId: '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
             name: item.name || 'Client',
             phone: item.phone,
             email: item.email || '',
-            source: item.source || 'Ecommerce Lead Form',
+            source: item.source || 'jhodpur ecom hub',
             customFields: item.customFields || {},
             assignedTo: assignedId,
             assignedToName: assignedName,
@@ -549,23 +554,23 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return {
         totalCleanLeads: cleanedList.length,
-        message: `✅ Sync Complete! ${cleanedList.length} real leads saved. ${preservedCount} leads ka status/calling history safe raha. ${newCount > 0 ? `${newCount} nayi leads add hui.` : ''}`
+        message: `âœ… Sync Complete! ${cleanedList.length} real leads saved. ${preservedCount} leads ka status/calling history safe raha. ${newCount > 0 ? `${newCount} nayi leads add hui.` : ''}`
       };
     } catch (e: any) {
       return { totalCleanLeads: leads.length, message: e?.message || 'Sync error' };
     } finally {
-      // ✅ Re-enable Firestore listener (with 2s delay so new clean leads settle first)
+      // âœ… Re-enable Firestore listener (with 2s delay so new clean leads settle first)
       setTimeout(() => { isSyncingRef.current = false; }, 2000);
     }
   }, [leads]);
 
-  // 🔁 Restore Lost Statuses from Call Logs
+  // ðŸ” Restore Lost Statuses from Call Logs
   // Use this if a sync accidentally reset statuses to 'new'
-  // It reads all call logs, maps outcome → status, and re-applies to leads that got reset
+  // It reads all call logs, maps outcome â†’ status, and re-applies to leads that got reset
   const restoreStatusesFromCallLogs = useCallback(async (): Promise<{ restoredCount: number; message: string }> => {
     const now = new Date().toISOString();
 
-    // 1. Build a map: leadId → best known status from call logs
+    // 1. Build a map: leadId â†’ best known status from call logs
     const outcomeToStatus: Record<string, string> = {
       'converted': 'won',
       'callback': 'followup',
@@ -648,15 +653,15 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem(STORAGE_KEYS.LEADS, JSON.stringify(updatedLeads));
     } catch (e) {}
 
-    // 5. Save ALL leads to Firestore (not just changed ones) — ensures cloud matches local
+    // 5. Save ALL leads to Firestore (not just changed ones) â€” ensures cloud matches local
     // This prevents Firestore listener from pushing back stale data
     await replaceAllLeadsInFirestore(updatedLeads);
 
     return {
       restoredCount,
       message: restoredCount > 0
-        ? `✅ ${restoredCount} leads ka status call history se restore ho gaya! Cloud bhi update hua.`
-        : `ℹ️ Koi lead reset nahi mili. Sab statuses already correct hain.`
+        ? `âœ… ${restoredCount} leads ka status call history se restore ho gaya! Cloud bhi update hua.`
+        : `â„¹ï¸ Koi lead reset nahi mili. Sab statuses already correct hain.`
     };
   }, [leads]);
 
@@ -688,6 +693,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const savedUser = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
       const savedConfig = localStorage.getItem(STORAGE_KEYS.SHEET_CONFIG);
       const savedAuth = localStorage.getItem(STORAGE_KEYS.IS_AUTH);
+      const campaignConfigMigrated = localStorage.getItem('crm_rajasthan_ads_config_v3') === 'true';
 
       if (savedLeads) {
         const parsed = JSON.parse(savedLeads);
@@ -713,20 +719,54 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       if (savedUser) setCurrentUserState(JSON.parse(savedUser));
-      if (savedConfig) {
+      if (savedConfig && !campaignConfigMigrated) {
         const parsedCfg = JSON.parse(savedConfig);
+        const migratedConfig = {
+          ...INITIAL_SHEET_CONFIG,
+          ...parsedCfg,
+          name: INITIAL_SHEET_CONFIG.name,
+          spreadsheetId: INITIAL_SHEET_CONFIG.spreadsheetId,
+          csvUrl: INITIAL_SHEET_CONFIG.csvUrl,
+          customQuestionColumns: INITIAL_SHEET_CONFIG.customQuestionColumns,
+          autoScanIntervalMinutes: parsedCfg.autoScanIntervalMinutes && parsedCfg.autoScanIntervalMinutes > 0 ? parsedCfg.autoScanIntervalMinutes : 1,
+        };
+        setSheetConfig(migratedConfig);
+        localStorage.setItem(STORAGE_KEYS.SHEET_CONFIG, JSON.stringify(migratedConfig));
+        saveSettingsToFirestore(migratedConfig);
+      } else if (savedConfig) {
+        const parsedCfg = JSON.parse(savedConfig);
+        // Migrate old sheet IDs to new sheet ID
+        const OLD_SHEET_IDS = [
+          '1VZwM3N3CKVjD2hyQ7ncqgOlYnfvsoiL33dGMn9VCB4U',
+          '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ',
+        ];
         const effectiveSpreadsheetId = 
-          !parsedCfg.spreadsheetId || parsedCfg.spreadsheetId === '1VZwM3N3CKVjD2hyQ7ncqgOlYnfvsoiL33dGMn9VCB4U'
-            ? '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ'
+          !parsedCfg.spreadsheetId || OLD_SHEET_IDS.includes(parsedCfg.spreadsheetId)
+            ? '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME'
             : parsedCfg.spreadsheetId;
 
-        setSheetConfig({
+        // Also update questions if they match old set
+        const OLD_QUESTIONS_SETS = [
+          ['Do You Have GST Registration?', 'Which Platform Are You Currently Selling On?', 'Are You Based in Rajasthan?'],
+          ['Do You Have a GST Number?', 'Which Platform Do You Sell On or Plan to Sell On?', 'Are You Based in Rajasthan?'],
+          ['Do You Have A Gst Number', 'Which Platform Do You Sell On Or Plan To Sell On', 'Are You Based In Rajasthan'],
+        ];
+        const questionsStr = JSON.stringify(parsedCfg.customQuestionColumns);
+        const questionsNeedUpdate = OLD_QUESTIONS_SETS.some(set => JSON.stringify(set) === questionsStr);
+
+        const updatedConfig = {
           ...parsedCfg,
           spreadsheetId: effectiveSpreadsheetId,
           csvUrl: `https://docs.google.com/spreadsheets/d/${effectiveSpreadsheetId}/export?format=csv`,
           autoScanIntervalMinutes: parsedCfg.autoScanIntervalMinutes && parsedCfg.autoScanIntervalMinutes > 0 ? parsedCfg.autoScanIntervalMinutes : 1,
-        });
+          customQuestionColumns: questionsNeedUpdate ? INITIAL_SHEET_CONFIG.customQuestionColumns : (parsedCfg.customQuestionColumns || INITIAL_SHEET_CONFIG.customQuestionColumns),
+        };
+        setSheetConfig(updatedConfig);
+        // ✅ Save updated config back to localStorage AND Firestore so it persists
+        localStorage.setItem(STORAGE_KEYS.SHEET_CONFIG, JSON.stringify(updatedConfig));
+        saveSettingsToFirestore(updatedConfig);
       }
+      localStorage.setItem('crm_rajasthan_ads_config_v3', 'true');
 
       // Only restore auth session if explicitly saved as true
       // This prevents auto-admin-login on fresh/cleared browser
@@ -753,10 +793,10 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    // 3. Load leads from Firestore (cloud) — smart dedup: pick best-status lead per phone
+    // 3. Load leads from Firestore (cloud) â€” smart dedup: pick best-status lead per phone
     fetchAllLeadsFromFirestore().then(leadsFromDb => {
       if (leadsFromDb && leadsFromDb.length > 0) {
-        // Deduplicate by phone key — keep highest-priority status lead
+        // Deduplicate by phone key â€” keep highest-priority status lead
         const priorityMap: Record<string, number> = {
           won: 7, interested: 6, followup: 5, contacted: 4,
           call_not_picked: 3, not_interested: 2, new: 1
@@ -780,11 +820,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLeads(deduped);
         try { localStorage.setItem(STORAGE_KEYS.LEADS, JSON.stringify(deduped)); } catch(e){}
       }
-      // NOTE: syncGoogleSheet() removed from boot — use "Clean & Sync" button manually
+      // NOTE: syncGoogleSheet() removed from boot â€” use "Clean & Sync" button manually
     });
 
     // 4. Subscribe to Firestore real-time updates
-    // ⚠️ Robust Multi-Attribute Matching & Smart Merge:
+    // âš ï¸ Robust Multi-Attribute Matching & Smart Merge:
     // Matches by Phone, Name, and ID; preserves staff edits, questions/answers, and timestamps.
     const statusPriority: Record<string, number> = {
       won: 7, interested: 6, followup: 5, contacted: 4,
@@ -960,7 +1000,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const unsubLeads = subscribeToLeads((firestoreLeads) => {
-      if (isSyncingRef.current) return; // Sync in progress — ignore Firestore push
+      if (isSyncingRef.current) return; // Sync in progress â€” ignore Firestore push
       if (!firestoreLeads || firestoreLeads.length === 0) return;
 
       setLeads(currentState => {
@@ -1218,7 +1258,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
-  // ⚡ 1-Click Assign Leads to One Staff Member (Assigns all New / Unassigned leads, protects active working leads)
+  // âš¡ 1-Click Assign Leads to One Staff Member (Assigns all New / Unassigned leads, protects active working leads)
   const assignAllLeadsToStaff = useCallback((
     staffId: string, 
     onlyUnassigned = true,
@@ -1276,8 +1316,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     const message = skippedCount > 0
-      ? `✅ ${updatedCount} New/Available leads assigned to ${staff.name} (${skippedCount} active called leads were kept safe).`
-      : `✅ Successfully assigned ${updatedCount} leads to ${staff.name}!`;
+      ? `âœ… ${updatedCount} New/Available leads assigned to ${staff.name} (${skippedCount} active called leads were kept safe).`
+      : `âœ… Successfully assigned ${updatedCount} leads to ${staff.name}!`;
 
     return {
       updatedCount,
@@ -1286,7 +1326,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  // ⚡ 100% Equal Round-Robin Distribution Across Active Staff in Distribution Pool
+  // âš¡ 100% Equal Round-Robin Distribution Across Active Staff in Distribution Pool
   const distributeLeadsEquallyToAllStaff = useCallback((
     onlyUnassigned = true,
     forceRebalanceAll = false
@@ -1343,12 +1383,12 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     const staffNames = activeStaffPool.map(s => s.name).join(', ');
-    const message = `✅ ${updatedCount} leads barabar (Equal Round-Robin) distribute ho gayi hain: ${staffNames} ke beech!`;
+    const message = `âœ… ${updatedCount} leads barabar (Equal Round-Robin) distribute ho gayi hain: ${staffNames} ke beech!`;
 
     return { updatedCount, message };
   }, []);
 
-  // 🛠️ Auto-Fix: Restore Leads back to original callers based on Call History logs
+  // ðŸ› ï¸ Auto-Fix: Restore Leads back to original callers based on Call History logs
   const restoreLeadsToOriginalCallers = useCallback((): { restoredCount: number; message: string } => {
     const now = new Date().toISOString();
     let restoredCount = 0;
@@ -1404,8 +1444,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .join(', ');
 
     const message = restoredCount > 0
-      ? `🎉 Fixed! Restored ${restoredCount} leads to original telecallers (${breakdownText}).`
-      : `ℹ️ All leads with call history are already assigned to their original callers.`;
+      ? `ðŸŽ‰ Fixed! Restored ${restoredCount} leads to original telecallers (${breakdownText}).`
+      : `â„¹ï¸ All leads with call history are already assigned to their original callers.`;
 
     return { restoredCount, message };
   }, []);
@@ -1955,3 +1995,4 @@ export const useCRM = () => {
   }
   return context;
 };
+
