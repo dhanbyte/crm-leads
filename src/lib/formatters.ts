@@ -143,7 +143,7 @@ export function getLeadPlatform(lead?: any | null): string | null {
   if (!lead) return null;
   const cf = lead.customFields || {};
   for (const [k, v] of Object.entries(cf)) {
-    if (/platform|selling.*shuru|shuru.*karna|selling.*start/i.test(k) && typeof v === 'string' && v.trim()) {
+    if (/platform|sell\s*on|plan\s*to\s*sell|selling.*shuru|shuru.*karna|selling.*start/i.test(k) && typeof v === 'string' && v.trim()) {
       return v.trim();
     }
   }
@@ -168,7 +168,21 @@ export function getLeadGstStatus(lead?: any | null): string | null {
 }
 
 /**
- * Extract Seller Account status from lead custom fields
+ * Extract Rajasthan location status from lead custom fields
+ */
+export function getLeadRajasthanStatus(lead?: any | null): string | null {
+  if (!lead) return null;
+  const cf = lead.customFields || {};
+  for (const [k, v] of Object.entries(cf)) {
+    if (/rajasthan/i.test(k) && typeof v === 'string' && v.trim()) {
+      return v.trim();
+    }
+  }
+  return null;
+}
+
+/**
+ * Extract Seller Account status from lead custom fields (legacy fallback)
  */
 export function getLeadSellerAccount(lead?: any | null): string | null {
   if (!lead) return null;

@@ -170,12 +170,13 @@ export async function POST(req: NextRequest) {
     
     const assignedIdx = rawHeaders.findIndex(h => /assigned\s*to/i.test(h));
     const timeIdx = rawHeaders.findIndex(h => /created_time|timestamp|date|time/i.test(h));
+    const priorityIdx = rawHeaders.findIndex(h => /^priority$/i.test(h.trim()));
 
-    // Question columns (exclude ad technical metadata, preserve customer questions like aap_kis_platform_par...)
+    // Question columns (exclude ad technical metadata, preserve customer questions)
     const questionIndices = rawHeaders.map((h, i) => {
       const trimmed = (h || '').trim();
-      if (i === nameIdx || i === phoneIdx || i === emailIdx || i === timeIdx || i === assignedIdx) return -1;
-      if (/^(id|_id|is_organic|inbox_url|lead_status|retailer_item_id|page_id|page_name)$/i.test(trimmed)) return -1;
+      if (i === nameIdx || i === phoneIdx || i === emailIdx || i === timeIdx || i === assignedIdx || i === priorityIdx) return -1;
+      if (/^(id|_id|is_organic|inbox_url|lead_status|retailer_item_id|page_id|page_name|priority)$/i.test(trimmed)) return -1;
       if (/^(ad|adset|campaign|form)_(id|name)$/i.test(trimmed)) return -1;
       if (/^platform$/i.test(trimmed)) return -1; // Only discard the literal single-word FB "platform" column
       if (/^full_name$|^phone_number$|^email$/i.test(trimmed)) return -1;
@@ -250,22 +251,18 @@ export async function POST(req: NextRequest) {
         let val = row[colIdx];
         if (val) {
           if (/<test lead: dummy data for|dummy data|test lead/i.test(val)) {
-            if (/platform|selling/i.test(rawHeader)) val = 'Amazon & Flipkart';
-            else if (/gst/i.test(rawHeader)) val = 'âœ… Yes';
-            else if (/seller.*account/i.test(rawHeader)) val = 'âœ… Yes';
-            else val = 'Yes';
+            if (/platform|selling|sell/i.test(rawHeader)) val = 'Amazon & Flipkart';
+            else if (/gst/i.test(rawHeader)) val = '✅ Yes';
+            else if (/rajasthan/i.test(rawHeader)) val = '✅ Yes';
+            else val = '✅ Yes';
           } else if (/^\s*yes\b/i.test(val)) {
-            val = 'âœ… Yes';
+            val = '✅ Yes';
           } else if (/^\s*no\b/i.test(val)) {
-            val = 'âŒ No';
-          } else if (/within_7_days|7\s*days/i.test(val)) {
-            val = 'Within 7 Days';
-          } else if (/within_15_days|15\s*days/i.test(val)) {
-            val = 'Within 15 Days';
-          } else if (/within_30_days|30\s*days/i.test(val)) {
-            val = 'Within 30 Days';
-          } else if (/just_exploring|exploring/i.test(val)) {
-            val = 'Just Exploring';
+            val = '❌ No';
+          } else if (/haven.{0,3}t_decided|decided_yet/i.test(val)) {
+            val = "Haven't Decided Yet";
+          } else if (/^(amazon|flipkart|meesho|myntra|shopify|ajio)$/i.test(val.trim())) {
+            val = val.trim().charAt(0).toUpperCase() + val.trim().slice(1).toLowerCase();
           } else {
             val = val.replace(/[?_]/g, ' ').trim();
           }
@@ -278,13 +275,16 @@ export async function POST(req: NextRequest) {
           .trim();
 
         const isExcludedMetadata = 
-          /^(ad\s*name|adset\s*name|campaign\s*name|form\s*name|platform|is_organic|retailer.*|inbox_url|lead_status)$/i.test(cleanQuestion.trim()) ||
+          /^(ad\s*name|adset\s*name|campaign\s*name|form\s*name|platform|is_organic|retailer.*|inbox_url|lead_status|priority)$/i.test(cleanQuestion.trim()) ||
           /^(id|_id|ad_id|adset_id|campaign_id|form_id)$/i.test(cleanQuestion.trim());
 
         if (val && !isExcludedMetadata) {
           customFields[cleanQuestion] = val;
         }
       });
+
+      const rawPriority = priorityIdx !== -1 && row[priorityIdx] ? row[priorityIdx].trim().toLowerCase() : '';
+      const priority = (['low', 'medium', 'high'].includes(rawPriority) ? rawPriority : undefined);
 
       leads.push({
         id: `lead_sheet_${phoneKey}`,
@@ -294,6 +294,7 @@ export async function POST(req: NextRequest) {
         source: source || 'jhodpur ecom hub',
         sheetId: spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
         customFields,
+        priority,
         sheetRowId: `row-${i + 1}`,
         assignedToRaw: assignedRaw || undefined,
         createdAt: timeIdx !== -1 && row[timeIdx] ? new Date(row[timeIdx]).toISOString() : new Date().toISOString(),

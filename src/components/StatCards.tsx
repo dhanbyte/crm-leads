@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { useCRM } from '@/context/CRMContext';
-import { isLeadAssignedToUser, isNewSheetLead } from '@/lib/formatters';
+import { isLeadAssignedToUser } from '@/lib/formatters';
 import { 
   Users, 
   IndianRupee, 
@@ -19,12 +19,10 @@ interface StatCardsProps {
 export const StatCards: React.FC<StatCardsProps> = ({ onNavigateToFollowups, onNavigateToLeads }) => {
   const { stats, currentUser, leads, callLogs } = useCRM();
 
-  // Role-scoped metrics (scoped to active sheet leads, hiding old archive from active stats)
+  // Role-scoped metrics
   const myLeads = useMemo(() => {
-    const activeLeads = leads.filter(l => isNewSheetLead(l));
-    const targetLeads = activeLeads.length > 0 ? activeLeads : leads;
-    if (currentUser.role === 'admin') return targetLeads;
-    return targetLeads.filter(l => isLeadAssignedToUser(l, currentUser));
+    if (currentUser.role === 'admin') return leads;
+    return leads.filter(l => isLeadAssignedToUser(l, currentUser));
   }, [leads, currentUser]);
 
   const totalLeadsCount = myLeads.length;

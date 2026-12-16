@@ -11,9 +11,7 @@ import {
   isLeadAssignedToUser,
   getLeadPlatform,
   getLeadGstStatus,
-  getLeadSellerAccount,
-  isNewSheetLead,
-  isOldSheetLead
+  getLeadRajasthanStatus
 } from '@/lib/formatters';
 import { 
   Phone, 
@@ -81,11 +79,10 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
   const [staffFilter, setStaffFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [gstFilter, setGstFilter] = useState<string>('all');
-  const [timelineFilter, setTimelineFilter] = useState<string>('all');
-  const [sellerAccFilter, setSellerAccFilter] = useState<string>('all');
+  const [platformFilter, setPlatformFilter] = useState<string>('all');
+  const [rajasthanFilter, setRajasthanFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'date' | 'calls' | 'name'>('date');
   const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
-  const [sheetTabFilter, setSheetTabFilter] = useState<'all' | 'new_sheet' | 'old_sheet'>('new_sheet');
 
   // Staff View Scope: 'my_assigned' | 'all_loaded' | 'unassigned'
   const [staffScope, setStaffScope] = useState<'my_assigned' | 'all_loaded' | 'unassigned'>('my_assigned');
@@ -134,31 +131,9 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
     return leads.filter(l => isLeadAssignedToUser(l, currentUser));
   }, [leads, currentUser]);
 
-  // Counts for Nayi Sheet vs Purani Sheet
-  const newSheetCount = useMemo(() => {
-    return accessibleLeads.filter(l => isNewSheetLead(l)).length;
-  }, [accessibleLeads]);
-
-  const oldSheetCount = useMemo(() => {
-    return accessibleLeads.filter(l => isOldSheetLead(l)).length;
-  }, [accessibleLeads]);
-
-  // Leads scoped to active sheet selection for status pills & pipeline counts
-  const scopedLeadsForStatus = useMemo(() => {
-    return accessibleLeads.filter(l => {
-      if (sheetTabFilter === 'new_sheet') return isNewSheetLead(l);
-      if (sheetTabFilter === 'old_sheet') return isOldSheetLead(l);
-      return true;
-    });
-  }, [accessibleLeads, sheetTabFilter]);
-
   // Apply search and dropdown filters
   const filteredLeads = useMemo(() => {
     return accessibleLeads.filter(lead => {
-      // 0. Sheet Source Tab Filter (Nayi Sheet vs Purani Sheet)
-      if (sheetTabFilter === 'new_sheet' && !isNewSheetLead(lead)) return false;
-      if (sheetTabFilter === 'old_sheet' && !isOldSheetLead(lead)) return false;
-
       const query = searchQuery.toLowerCase().trim();
       const matchesSearch = !query || 
         lead.name.toLowerCase().includes(query) ||
@@ -180,20 +155,21 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
         (gstFilter === 'yes' && (gstVal.includes('yes') || gstVal.includes('✅') || gstVal.includes('ha') || gstVal.includes('haan'))) ||
         (gstFilter === 'no' && (gstVal.includes('no') || gstVal.includes('❌') || gstVal.includes('nahi')));
 
-      // Timeline Filter
-      const timelineVal = (lead.customFields?.['When Are You Planning To Start Your Amazon Business'] || '').toLowerCase();
-      const matchesTimeline = timelineFilter === 'all' ||
-        (timelineFilter === '7days' && (timelineVal.includes('7') || timelineVal.includes('week'))) ||
-        (timelineFilter === '30days' && (timelineVal.includes('30') || timelineVal.includes('month'))) ||
-        (timelineFilter === '3months' && (timelineVal.includes('3 month') || timelineVal.includes('90')));
+      // Platform Filter (Which Platform Do You Sell On Or Plan To Sell On)
+      const platVal = (getLeadPlatform(lead) || '').toLowerCase();
+      const matchesPlatform = platformFilter === 'all' ||
+        (platformFilter === 'amazon' && platVal.includes('amazon')) ||
+        (platformFilter === 'flipkart' && platVal.includes('flipkart')) ||
+        (platformFilter === 'meesho' && platVal.includes('meesho')) ||
+        (platformFilter === 'undecided' && (platVal.includes('decided') || platVal.includes('haven')));
 
-      // Amazon / Ecommerce Seller Account Filter
-      const sellerVal = (getLeadSellerAccount(lead) || '').toLowerCase();
-      const matchesSellerAcc = sellerAccFilter === 'all' ||
-        (sellerAccFilter === 'yes' && (sellerVal.includes('yes') || sellerVal.includes('active') || sellerVal.includes('✅') || sellerVal.includes('ha') || sellerVal.includes('haan'))) ||
-        (sellerAccFilter === 'no' && (sellerVal.includes('no') || sellerVal.includes('❌') || sellerVal.includes('nahi')));
+      // Rajasthan Filter (Are You Based In Rajasthan)
+      const rajVal = (getLeadRajasthanStatus(lead) || '').toLowerCase();
+      const matchesRajasthan = rajasthanFilter === 'all' ||
+        (rajasthanFilter === 'yes' && (rajVal.includes('yes') || rajVal.includes('✅') || rajVal.includes('ha') || rajVal.includes('haan'))) ||
+        (rajasthanFilter === 'no' && (rajVal.includes('no') || rajVal.includes('❌') || rajVal.includes('nahi')));
 
-      return matchesSearch && matchesStatus && matchesStaff && matchesPriority && matchesGst && matchesTimeline && matchesSellerAcc;
+      return matchesSearch && matchesStatus && matchesStaff && matchesPriority && matchesGst && matchesPlatform && matchesRajasthan;
     }).sort((a, b) => {
       // 1. Untouched 'new' leads ALWAYS show at the very TOP
       if (a.status === 'new' && b.status !== 'new') return -1;
@@ -204,12 +180,12 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [accessibleLeads, sheetTabFilter, searchQuery, statusFilter, staffFilter, priorityFilter, gstFilter, timelineFilter, sellerAccFilter, sortBy]);
+  }, [accessibleLeads, searchQuery, statusFilter, staffFilter, priorityFilter, gstFilter, platformFilter, rajasthanFilter, sortBy]);
 
   // Reset to page 1 whenever any filter or search changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter, staffFilter, priorityFilter, gstFilter, timelineFilter, sellerAccFilter, sortBy, sheetTabFilter]);
+  }, [searchQuery, statusFilter, staffFilter, priorityFilter, gstFilter, platformFilter, rajasthanFilter, sortBy]);
 
   // Pagination calculations
   const totalPages = pageSize === -1 ? 1 : Math.max(1, Math.ceil(filteredLeads.length / pageSize));
@@ -225,7 +201,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
 
   // Clean & Re-sync Database from Sheet Handler (auto-restores statuses from call logs after)
   const handleCleanSyncDatabase = async () => {
-    if (confirm("⚡ Re-Sync Real Sheet (756 Leads)?\n\nIsse Google Sheet se saare real leads fetch honge, purane duplicates aur fake numbers hat jayenge.\n\n✅ Aapki calling history, staff-set statuses & assignments SAFE rahengi.")) {
+    if (confirm("⚡ Re-Sync Google Sheet?\n\nIsse active Google Sheet se saare real leads fetch honge, aur koi bhi purana/duplicate data hat jayega.\n\n✅ Aapki calling history, staff-set statuses & assignments SAFE rahengi.")) {
       setIsSyncingClean(true);
       const res = await cleanAndSyncDatabaseFromSheet();
       // Auto-restore any statuses that may have been reset during sync
@@ -364,7 +340,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
 
   // Export to CSV (Admin Only)
   const handleExportCSV = () => {
-    const headers = ['Name', 'Phone', 'Email', 'Source', 'Status', 'Calls Count', 'Deal Value', 'Assigned To', 'GST Registration', 'Timeline', 'Seller Account', 'Created Date'];
+    const headers = ['Name', 'Phone', 'Email', 'Source', 'Status', 'Calls Count', 'Deal Value', 'Assigned To', 'GST Number', 'Selling Platform', 'Based in Rajasthan', 'Created Date'];
     const rows = filteredLeads.map(l => [
       `"${l.name}"`,
       `"${l.phone}"`,
@@ -374,9 +350,9 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
       l.totalCallsCount || 0,
       l.dealValue || 0,
       `"${l.assignedToName || 'Unassigned'}"`,
-      `"${l.customFields?.['Do You Have A Valid Gst Registration'] || ''}"`,
-      `"${l.customFields?.['When Are You Planning To Start Your Amazon Business'] || ''}"`,
-      `"${l.customFields?.['Do You Have An Amazon Seller Account'] || ''}"`,
+      `"${getLeadGstStatus(l) || ''}"`,
+      `"${getLeadPlatform(l) || ''}"`,
+      `"${getLeadRajasthanStatus(l) || ''}"`,
       `"${formatDateSafe(l.createdAt)}"`
     ]);
 
@@ -515,91 +491,19 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
         </div>
       )}
 
-      {/* 📁 SHEET SELECTION TABS: SEPARATE NEW SHEET & OLD SHEET DATA */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-indigo-200/80 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-3.5 sm:p-4 text-white shadow-md">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 shrink-0">
-            <Database className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black tracking-wider uppercase text-indigo-300">Sheet Lead Source</span>
-              <span className="rounded-full bg-indigo-500/30 px-2 py-0.5 text-[10px] font-bold text-indigo-200 border border-indigo-400/30">
-                Segmented View
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-300 font-medium">
-              Nayi sheet aur purani sheet ka data alag-alag manage karein
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Tab 1: Nayi Sheet Leads (Ecommerce) - Default Active */}
-          <button
-            type="button"
-            onClick={() => setSheetTabFilter('new_sheet')}
-            className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              sheetTabFilter === 'new_sheet'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30 scale-102 ring-2 ring-emerald-300'
-                : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 border border-emerald-500/30'
-            }`}
-          >
-            <span>🛒 Nayi Sheet Leads</span>
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-black bg-emerald-900/80 text-emerald-200 border border-emerald-700/50">
-              {newSheetCount}
-            </span>
-          </button>
-
-          {/* Tab 2: Purani Sheet Leads (Amazon Archive) */}
-          <button
-            type="button"
-            onClick={() => setSheetTabFilter('old_sheet')}
-            className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              sheetTabFilter === 'old_sheet'
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30 scale-102 ring-2 ring-amber-300'
-                : 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 border border-amber-500/30'
-            }`}
-          >
-            <span>📦 Purani Sheet Archive (Hidden)</span>
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-black bg-amber-900/80 text-amber-200 border border-amber-700/50">
-              {oldSheetCount}
-            </span>
-          </button>
-
-          {/* Tab 3: All Combined Leads */}
-          <button
-            type="button"
-            onClick={() => setSheetTabFilter('all')}
-            className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              sheetTabFilter === 'all'
-                ? 'bg-white text-slate-900 shadow-md scale-102 ring-2 ring-white/60'
-                : 'bg-white/10 text-white hover:bg-white/20'
-            }`}
-          >
-            <span>🌟 Sabhi Leads</span>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
-              sheetTabFilter === 'all' ? 'bg-slate-200 text-slate-900' : 'bg-white/20 text-white'
-            }`}>
-              {accessibleLeads.length}
-            </span>
-          </button>
-        </div>
-      </div>
-
       {/* 3. Status Filter Pills & Search Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs">
         
         <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {[
-            { id: 'all', label: currentUser.role === 'admin' ? 'All Leads' : 'My Leads', count: scopedLeadsForStatus.length },
-            { id: 'new', label: 'New', count: scopedLeadsForStatus.filter(l => l.status === 'new').length },
-            { id: 'contacted', label: 'Contacted', count: scopedLeadsForStatus.filter(l => l.status === 'contacted').length },
-            { id: 'interested', label: 'Interested ⭐', count: scopedLeadsForStatus.filter(l => l.status === 'interested').length },
-            { id: 'followup', label: 'Follow-ups', count: scopedLeadsForStatus.filter(l => l.status === 'followup').length },
-            { id: 'call_not_picked', label: 'Call Not Picked 📵', count: scopedLeadsForStatus.filter(l => l.status === 'call_not_picked').length },
-            { id: 'won', label: 'Won / Sales', count: scopedLeadsForStatus.filter(l => l.status === 'won').length },
-            { id: 'not_interested', label: 'Not Interested', count: scopedLeadsForStatus.filter(l => l.status === 'not_interested').length },
+            { id: 'all', label: currentUser.role === 'admin' ? 'All Leads' : 'My Leads', count: accessibleLeads.length },
+            { id: 'new', label: 'New', count: accessibleLeads.filter(l => l.status === 'new').length },
+            { id: 'contacted', label: 'Contacted', count: accessibleLeads.filter(l => l.status === 'contacted').length },
+            { id: 'interested', label: 'Interested ⭐', count: accessibleLeads.filter(l => l.status === 'interested').length },
+            { id: 'followup', label: 'Follow-ups', count: accessibleLeads.filter(l => l.status === 'followup').length },
+            { id: 'call_not_picked', label: 'Call Not Picked 📵', count: accessibleLeads.filter(l => l.status === 'call_not_picked').length },
+            { id: 'won', label: 'Won / Sales', count: accessibleLeads.filter(l => l.status === 'won').length },
+            { id: 'not_interested', label: 'Not Interested', count: accessibleLeads.filter(l => l.status === 'not_interested').length },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -635,29 +539,30 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
             <option value="no">❌ GST: No</option>
           </select>
 
-          {/* Timeline Filter */}
+          {/* Platform Filter */}
           <select
-            value={timelineFilter}
-            onChange={(e) => setTimelineFilter(e.target.value)}
+            value={platformFilter}
+            onChange={(e) => setPlatformFilter(e.target.value)}
             className="rounded-2xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 focus:border-blue-500 focus:outline-none shadow-xs appearance-none cursor-pointer"
             style={{ colorScheme: 'light' }}
           >
-            <option value="all">⏳ Timeline: All</option>
-            <option value="7days">⚡ Within 7 Days</option>
-            <option value="30days">📅 Within 30 Days</option>
-            <option value="3months">🗓️ 3 Months</option>
+            <option value="all">🛒 Platform: All</option>
+            <option value="amazon">📦 Amazon</option>
+            <option value="flipkart">🛍️ Flipkart</option>
+            <option value="meesho">🟣 Meesho</option>
+            <option value="undecided">🤔 Not Decided</option>
           </select>
 
-          {/* Amazon Seller A/C Filter */}
+          {/* Rajasthan Filter */}
           <select
-            value={sellerAccFilter}
-            onChange={(e) => setSellerAccFilter(e.target.value)}
+            value={rajasthanFilter}
+            onChange={(e) => setRajasthanFilter(e.target.value)}
             className="rounded-2xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 focus:border-blue-500 focus:outline-none shadow-xs appearance-none cursor-pointer"
             style={{ colorScheme: 'light' }}
           >
-            <option value="all">🛒 Amazon A/C: All</option>
-            <option value="yes">✅ Has Amazon A/C</option>
-            <option value="no">❌ No Amazon A/C</option>
+            <option value="all">📍 Rajasthan: All</option>
+            <option value="yes">✅ Rajasthan: Yes</option>
+            <option value="no">❌ Rajasthan: No</option>
           </select>
 
           {/* Staff Filter (Admin only) */}
@@ -793,11 +698,11 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
             const isSelected = selectedLeadIds.includes(lead.id);
             const platformVal = getLeadPlatform(lead);
             const gstVal = getLeadGstStatus(lead) || 'No';
-            const sellerAccVal = getLeadSellerAccount(lead) || 'No';
+            const rajasthanVal = getLeadRajasthanStatus(lead) || '—';
             const callsCount = lead.totalCallsCount || 0;
 
             const isGstYes = gstVal.toLowerCase().includes('yes') || gstVal.includes('✅') || gstVal.toLowerCase().includes('ha');
-            const isSellerYes = sellerAccVal.toLowerCase().includes('yes') || sellerAccVal.includes('✅') || sellerAccVal.toLowerCase().includes('ha') || sellerAccVal.toLowerCase().includes('active');
+            const isRajYes = rajasthanVal.toLowerCase().includes('yes') || rajasthanVal.includes('✅') || rajasthanVal.toLowerCase().includes('ha');
 
             return (
               <div
@@ -874,17 +779,10 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
 
                       {/* Sheet Source Badge */}
                       <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                        {isNewSheetLead(lead) ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                            🛒 Nayi Sheet ({lead.source || 'Ecommerce'})
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-300">
-                            <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
-                            📦 Purani Sheet ({lead.source || 'Amazon Seller'})
-                          </span>
-                        )}
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                          🛒 {lead.source || 'jhodpur ecom hub'}
+                        </span>
                       </div>
                     </div>{/* closes min-w-0 (name+phone wrapper) */}
                   </div>{/* closes flex items-start gap-2.5 min-w-0 (left section) */}
@@ -926,15 +824,15 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                     </span>
                   </div>
 
-                  {/* Detail 3: Seller Account */}
+                  {/* Detail 3: Based in Rajasthan */}
                   <div className={`rounded-2xl border p-2 flex flex-col items-center justify-center ${
-                    isSellerYes 
+                    isRajYes 
                       ? 'bg-purple-50/80 border-purple-200 text-purple-900' 
                       : 'bg-slate-50 border-slate-200 text-slate-800'
                   }`}>
-                    <span className="text-[10px] font-semibold text-slate-500 block uppercase tracking-wider">Seller A/C</span>
+                    <span className="text-[10px] font-semibold text-slate-500 block uppercase tracking-wider">Rajasthan</span>
                     <span className="text-xs font-bold truncate mt-0.5">
-                      {isSellerYes ? '👤 Active' : '❌ No'}
+                      {isRajYes ? '📍 Yes' : rajasthanVal === '—' ? '—' : '❌ No'}
                     </span>
                   </div>
 
@@ -1021,7 +919,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                   </button>
                 </th>
                 <th className="py-4 pl-2 pr-2">Client / Lead</th>
-                <th className="px-3 py-4">Sheet Answers (Platform • GST • Seller A/C)</th>
+                <th className="px-3 py-4">Sheet Answers (Platform • GST • Rajasthan)</th>
                 
                 {/* Assigned Staff Column (Super Admin Only) */}
                 {currentUser.role === 'admin' && (
@@ -1049,8 +947,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                   const isSelected = selectedLeadIds.includes(lead.id);
                   const platformVal = getLeadPlatform(lead);
                   const gstVal = getLeadGstStatus(lead);
-                  const sellerAccVal = getLeadSellerAccount(lead);
-                  const timelineVal = lead.customFields?.['When Are You Planning To Start Your Amazon Business'];
+                  const rajasthanVal = getLeadRajasthanStatus(lead);
 
                   return (
                     <tr 
@@ -1099,17 +996,10 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                             )}
                             
                             <div className="flex flex-wrap items-center gap-1 mt-1">
-                              {isNewSheetLead(lead) ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                                  🛒 Nayi Sheet ({lead.source || 'Ecommerce'})
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-300">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
-                                  📦 Purani Sheet ({lead.source || 'Amazon Seller'})
-                                </span>
-                              )}
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                                🛒 {lead.source || 'jhodpur ecom hub'}
+                              </span>
                             </div>
 
                             {lead.createdAt && (
@@ -1146,15 +1036,9 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                               </span>
                             )}
 
-                            {sellerAccVal && (
+                            {rajasthanVal && (
                               <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-semibold truncate max-w-[150px]">
-                                👤 Seller A/C: {sellerAccVal}
-                              </span>
-                            )}
-
-                            {timelineVal && (
-                              <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold truncate max-w-[170px]">
-                                ⏳ {timelineVal}
+                                📍 Rajasthan: {rajasthanVal}
                               </span>
                             )}
                           </div>

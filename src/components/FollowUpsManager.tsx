@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCRM } from '@/context/CRMContext';
-import { formatDateSafe, isLeadAssignedToUser, getLeadPlatform, getLeadGstStatus, getLeadSellerAccount } from '@/lib/formatters';
+import { formatDateSafe, isLeadAssignedToUser, getLeadPlatform, getLeadGstStatus, getLeadRajasthanStatus } from '@/lib/formatters';
 import { 
   Clock, 
   Phone, 
@@ -142,8 +142,7 @@ export const FollowUpsManager: React.FC = () => {
             const isRescheduling = rescheduleLeadId === lead.id;
             const platformVal = getLeadPlatform(lead);
             const gstVal = getLeadGstStatus(lead);
-            const sellerAccVal = getLeadSellerAccount(lead);
-            const timelineVal = lead.customFields?.['When Are You Planning To Start Your Amazon Business'];
+            const rajasthanVal = getLeadRajasthanStatus(lead);
 
             return (
               <div
@@ -193,7 +192,7 @@ export const FollowUpsManager: React.FC = () => {
                 )}
 
                 {/* Dynamic Q&A Preview */}
-                {(platformVal || gstVal || sellerAccVal || timelineVal) && (
+                {(platformVal || gstVal || rajasthanVal) && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs">
                     {platformVal && (
                       <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200">
@@ -205,14 +204,9 @@ export const FollowUpsManager: React.FC = () => {
                         🏛️ GST: {gstVal}
                       </span>
                     )}
-                    {sellerAccVal && (
+                    {rajasthanVal && (
                       <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-purple-50 text-purple-700 border border-purple-200">
-                        👤 Seller A/C: {sellerAccVal}
-                      </span>
-                    )}
-                    {timelineVal && (
-                      <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-blue-50 text-blue-700 border border-blue-200">
-                        ⏳ {timelineVal}
+                        📍 Rajasthan: {rajasthanVal}
                       </span>
                     )}
                   </div>

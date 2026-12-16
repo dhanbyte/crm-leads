@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Lead, UserStaff, CallLog, SheetConfig, CallOutcome, LeadStatus, CRMStats } from '@/types/crm';
 import { INITIAL_ADMIN, INITIAL_STAFF, INITIAL_LEADS, INITIAL_CALL_LOGS, INITIAL_SHEET_CONFIG } from '@/lib/mockData';
+import { isNewSheetLead } from '@/lib/formatters';
 import { 
   subscribeToLeads, 
   subscribeToStaff, 
@@ -280,8 +281,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const leadsToSave: Lead[] = [];
-      // Start with a map so we can efficiently merge
-      const resultMap = new Map<string, Lead>(currentLeads.map(l => [phoneKey(l.phone), l]));
+      // Only retain leads belonging to the active sheet or manually entered leads (purge old archive leads)
+      const activeCurrentLeads = currentLeads.filter(l => isNewSheetLead(l) || l.source === 'Manual Entry');
+      const resultMap = new Map<string, Lead>(activeCurrentLeads.map(l => [phoneKey(l.phone), l]));
 
       for (const item of leadsToProcess) {
         if (!item.phone) continue;
@@ -310,7 +312,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const modified: Lead = {
             ...existing,
             sheetId: item.sheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
-            customFields: { ...existing.customFields, ...(item.customFields || {}) },
+            customFields: (item.customFields && Object.keys(item.customFields).length > 0) ? item.customFields : (existing.customFields || {}),
             email: existing.email || item.email || '',
             source: item.source || existing.source || 'jhodpur ecom hub',
             assignedTo: shouldReassign ? assignedId : existing.assignedTo,
@@ -485,10 +487,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             name: item.name && item.name !== 'Client' ? item.name : existing.name,
             phone: item.phone || existing.phone,
             email: item.email || existing.email || '',
-            customFields: {
-              ...(existing.customFields || {}),  // Keep existing custom fields
-              ...(item.customFields || {}),       // Overwrite with fresh sheet answers
-            },
+            customFields: (item.customFields && Object.keys(item.customFields).length > 0)
+              ? item.customFields
+              : (existing.customFields || {}),
             updatedAt: now,
           });
           preservedCount++;
@@ -524,9 +525,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
-      // Preserve existing leads from old sheet / database so they are NOT deleted
+      // Retain ONLY manually created CRM leads not in sheet; permanently drop old-sheet archive leads
       for (const [key, existingLead] of existingMap.entries()) {
-        if (!seenPhones.has(key)) {
+        if (!seenPhones.has(key) && existingLead.source === 'Manual Entry') {
           seenPhones.add(key);
           cleanedList.push(existingLead);
         }
@@ -693,13 +694,18 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const savedUser = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
       const savedConfig = localStorage.getItem(STORAGE_KEYS.SHEET_CONFIG);
       const savedAuth = localStorage.getItem(STORAGE_KEYS.IS_AUTH);
-      const campaignConfigMigrated = localStorage.getItem('crm_rajasthan_ads_config_v3') === 'true';
+      const campaignConfigMigrated = localStorage.getItem('crm_clean_only_new_sheet_v4') === 'true';
 
       if (savedLeads) {
         const parsed = JSON.parse(savedLeads);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          initialLeads = parsed;
-          setLeads(parsed);
+          // Only retain active sheet leads & manual entries (purge old archive leads from localStorage)
+          const activeOnly = parsed.filter(l => isNewSheetLead(l) || l.source === 'Manual Entry');
+          initialLeads = activeOnly;
+          setLeads(activeOnly);
+          if (activeOnly.length !== parsed.length) {
+            localStorage.setItem(STORAGE_KEYS.LEADS, JSON.stringify(activeOnly));
+          }
         }
       }
 
@@ -766,7 +772,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.setItem(STORAGE_KEYS.SHEET_CONFIG, JSON.stringify(updatedConfig));
         saveSettingsToFirestore(updatedConfig);
       }
-      localStorage.setItem('crm_rajasthan_ads_config_v3', 'true');
+      localStorage.setItem('crm_clean_only_new_sheet_v4', 'true');
 
       // Only restore auth session if explicitly saved as true
       // This prevents auto-admin-login on fresh/cleared browser
@@ -803,6 +809,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
         const byPhone = new Map<string, Lead>();
         leadsFromDb.forEach(lead => {
+          if (!isNewSheetLead(lead) && lead.source !== 'Manual Entry') return;
           const pKey = (lead.phone || '').replace(/\D/g, '').slice(-10);
           if (!pKey || pKey.length < 8) return;
           const existing = byPhone.get(pKey);
@@ -985,8 +992,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       });
 
-      // Step 4: Retain any current leads not in incoming snapshot (e.g. offline/just added)
+      // Step 4: Retain only active-sheet / manual local leads not yet in incoming snapshot
       currentState.forEach(lead => {
+        if (!isNewSheetLead(lead) && lead.source !== 'Manual Entry') return;
         if (!matchedCurrentIds.has(lead.id)) {
           const pKey = getPhoneKey(lead.phone);
           const alreadyIncluded = mergedList.some(m => m.id === lead.id || (pKey && getPhoneKey(m.phone) === pKey));

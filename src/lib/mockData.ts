@@ -24,7 +24,7 @@ export const INITIAL_CALL_LOGS: CallLog[] = [];
 
 export const INITIAL_SHEET_CONFIG: SheetConfig = {
   id: 'sheet-config-1',
-  name: 'Rajasthan Client Ads Leads',
+  name: 'Jhodpur Ecom Hub Leads',
   spreadsheetId: '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
   sheetName: 'Sheet1',
   csvUrl: 'https://docs.google.com/spreadsheets/d/1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME/export?format=csv',

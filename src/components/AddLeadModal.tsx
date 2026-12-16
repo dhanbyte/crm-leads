@@ -16,14 +16,14 @@ export const AddLeadModal: React.FC = () => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [source, setSource] = useState('Manual Entry');
+  const [source, setSource] = useState('jhodpur ecom hub');
   const [assignedTo, setAssignedTo] = useState('');
   const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
   const [dealValue, setDealValue] = useState('');
   const [customFields, setCustomFields] = useState<Record<string, string>>({
-    'Do You Have A Valid Gst Registration': '✅ Yes',
-    'When Are You Planning To Start Your Amazon Business': 'Within 7 Days',
-    'Do You Have An Amazon Seller Account': 'No'
+    'Do You Have A Gst Number': '✅ Yes',
+    'Which Platform Do You Sell On Or Plan To Sell On': 'Amazon',
+    'Are You Based In Rajasthan': '✅ Yes'
   });
 
   if (!isAddLeadModalOpen) return null;
@@ -132,7 +132,7 @@ export const AddLeadModal: React.FC = () => {
                 onChange={(e) => setSource(e.target.value)}
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
               >
-                <option value="Google Sheet (Amazon Seller Ads)">Google Sheet (Amazon Ads)</option>
+                <option value="jhodpur ecom hub">jhodpur ecom hub</option>
                 <option value="Instagram Ads">Instagram Ads</option>
                 <option value="Facebook Ads">Facebook Ads</option>
                 <option value="Website Form">Website Form</option>

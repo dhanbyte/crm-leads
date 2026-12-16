@@ -17,8 +17,7 @@ import {
   isAdMetadata, 
   getLeadPlatform, 
   getLeadGstStatus, 
-  getLeadSellerAccount,
-  isNewSheetLead 
+  getLeadRajasthanStatus
 } from '@/lib/formatters';
 
 export const CallModal: React.FC = () => {
@@ -57,7 +56,7 @@ export const CallModal: React.FC = () => {
 
   const platformVal = getLeadPlatform(lead);
   const gstVal = getLeadGstStatus(lead);
-  const sellerAccVal = getLeadSellerAccount(lead);
+  const rajasthanVal = getLeadRajasthanStatus(lead);
   const filteredQAs = Object.entries(lead.customFields || {}).filter(([q]) => !isAdMetadata(q));
 
   const handleDial = () => {
@@ -127,15 +126,9 @@ export const CallModal: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-slate-900">{lead.name}</h3>
-                {isNewSheetLead(lead) ? (
-                  <span className="rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2.5 py-0.5">
-                    🛒 Nayi Sheet
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold px-2.5 py-0.5">
-                    📦 Purani Sheet
-                  </span>
-                )}
+                <span className="rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2.5 py-0.5">
+                  🛒 {lead.source || 'jhodpur ecom hub'}
+                </span>
               </div>
               <p className="text-xs font-mono font-bold text-blue-600 mt-0.5">{lead.phone}</p>
               {lead.email && (
@@ -175,18 +168,18 @@ export const CallModal: React.FC = () => {
               )}
               {gstVal && (
                 <div className="rounded-xl bg-emerald-50 border border-emerald-200/80 p-2">
-                  <span className="text-[10px] text-emerald-700 font-semibold block truncate">🏛️ GST Registration:</span>
+                  <span className="text-[10px] text-emerald-700 font-semibold block truncate">🏛️ GST Number:</span>
                   <span className="font-bold text-emerald-950 block truncate">{gstVal}</span>
                 </div>
               )}
-              {sellerAccVal && (
+              {rajasthanVal && (
                 <div className="rounded-xl bg-purple-50 border border-purple-200/80 p-2">
-                  <span className="text-[10px] text-purple-700 font-semibold block truncate">👤 Seller Account:</span>
-                  <span className="font-bold text-purple-950 block truncate">{sellerAccVal}</span>
+                  <span className="text-[10px] text-purple-700 font-semibold block truncate">📍 Based in Rajasthan:</span>
+                  <span className="font-bold text-purple-950 block truncate">{rajasthanVal}</span>
                 </div>
               )}
               {filteredQAs
-                .filter(([q]) => !/platform|selling.*shuru|gst|seller.*account/i.test(q))
+                .filter(([q]) => !/platform|sell\s*on|plan\s*to\s*sell|gst|rajasthan/i.test(q))
                 .slice(0, 3)
                 .map(([q, a], idx) => (
                   <div key={idx} className="rounded-xl bg-white border border-slate-200/80 p-2">

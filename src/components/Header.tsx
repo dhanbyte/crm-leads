@@ -123,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({ searchQuery, setSearchQuery }) =
             </div>
             <p className="text-[11px] text-slate-500 hidden sm:block font-medium">
               {currentUser.role === 'admin' 
-                ? 'Amazon Seller Leads • Telecalling Assistant • Equal Round-Robin'
+                ? 'Jhodpur Ecom Hub Leads • Telecalling Assistant • Equal Round-Robin'
                 : `Telecaller Portal: ${currentUser.name} • Assigned Calls`}
             </p>
           </div>
@@ -138,7 +138,7 @@ export const Header: React.FC<HeaderProps> = ({ searchQuery, setSearchQuery }) =
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search leads, GST status, phone (+91...), or timeline..."
+            placeholder="Search leads, GST status, platform, Rajasthan, phone..."
             className="w-full rounded-2xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-4 text-xs font-medium text-slate-800 placeholder-slate-400 transition-colors focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
           {searchQuery && (
