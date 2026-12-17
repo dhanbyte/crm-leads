@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCRM } from '@/context/CRMContext';
-import { formatDateSafe, isLeadAssignedToUser, getLeadPlatform, getLeadGstStatus, getLeadRajasthanStatus } from '@/lib/formatters';
+import { formatDateSafe, isLeadAssignedToUser, getLeadSellerAccount, getLeadGstStatus, getLeadRajasthanStatus } from '@/lib/formatters';
 import { 
   Clock, 
   Phone, 
@@ -140,7 +140,7 @@ export const FollowUpsManager: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {currentList.map((lead) => {
             const isRescheduling = rescheduleLeadId === lead.id;
-            const platformVal = getLeadPlatform(lead);
+            const sellerAccVal = getLeadSellerAccount(lead);
             const gstVal = getLeadGstStatus(lead);
             const rajasthanVal = getLeadRajasthanStatus(lead);
 
@@ -192,16 +192,16 @@ export const FollowUpsManager: React.FC = () => {
                 )}
 
                 {/* Dynamic Q&A Preview */}
-                {(platformVal || gstVal || rajasthanVal) && (
+                {(sellerAccVal || gstVal || rajasthanVal) && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs">
-                    {platformVal && (
-                      <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200">
-                        🛒 {platformVal}
-                      </span>
-                    )}
                     {gstVal && (
                       <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200">
                         🏛️ GST: {gstVal}
+                      </span>
+                    )}
+                    {sellerAccVal && (
+                      <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        🛒 Flipkart A/C: {sellerAccVal}
                       </span>
                     )}
                     {rajasthanVal && (

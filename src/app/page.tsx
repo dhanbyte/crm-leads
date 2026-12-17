@@ -68,7 +68,7 @@ export default function CRMApp() {
       const res = await fetch('/api/sheets/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spreadsheetId: sheetConfig.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME' })
+        body: JSON.stringify({ spreadsheetId: sheetConfig.spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s' })
       });
       const data = await res.json();
       if (data.success && data.leads) {

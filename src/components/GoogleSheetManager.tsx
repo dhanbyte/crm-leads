@@ -67,18 +67,18 @@ export const GoogleSheetManager: React.FC = () => {
       const res = await fetch('/api/sheets/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spreadsheetId: sheetConfig.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME' })
+        body: JSON.stringify({ spreadsheetId: sheetConfig.spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s' })
       });
       const data = await res.json();
       if (data.success && data.leads) {
-        const syncRes = await syncGoogleSheet(data.leads);
-        setSyncStatus(`âœ“ Successfully fetched and loaded ${data.count} live leads from your Google Sheet!`);
+        await syncGoogleSheet(data.leads);
+        setSyncStatus(`✓ Successfully fetched and loaded ${data.count} live leads from your Google Sheet!`);
       } else {
         const syncRes = await syncGoogleSheet();
-        setSyncStatus(`âœ“ ${syncRes.message}`);
+        setSyncStatus(`✓ ${syncRes.message}`);
       }
     } catch (e: any) {
-      setSyncStatus(`âŒ Sync notice: ${e?.message || 'Sheet checked'}`);
+      setSyncStatus(`❌ Sync notice: ${e?.message || 'Sheet checked'}`);
     } finally {
       setIsSyncing(false);
     }
@@ -135,14 +135,14 @@ export const GoogleSheetManager: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Connected Sheet ID: <code className="bg-white px-2 py-0.5 rounded-lg border border-slate-200 text-blue-600 font-mono text-[11px]">{sheetConfig.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME'}</code>
+                Connected Sheet ID: <code className="bg-white px-2 py-0.5 rounded-lg border border-slate-200 text-blue-600 font-mono text-[11px]">{sheetConfig.spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s'}</code>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <a
-              href={`https://docs.google.com/spreadsheets/d/${sheetConfig.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME'}/edit?usp=sharing`}
+              href={`https://docs.google.com/spreadsheets/d/${sheetConfig.spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s'}/edit?usp=sharing`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-xs"
@@ -157,7 +157,7 @@ export const GoogleSheetManager: React.FC = () => {
               className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-pink-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/25 hover:opacity-90 active:scale-95 disabled:opacity-50 transition-all"
             >
               <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>{isSyncing ? 'Fetching All Leads...' : 'ðŸ”„ Scan Google Sheet Now'}</span>
+              <span>{isSyncing ? 'Fetching All Leads...' : '🔄 Scan Google Sheet Now'}</span>
             </button>
           </div>
         </div>
@@ -366,11 +366,11 @@ export const GoogleSheetManager: React.FC = () => {
                     csvUrl: `https://docs.google.com/spreadsheets/d/${val}/export?format=csv`
                   });
                 }}
-                placeholder="1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME or paste full Sheet link"
+                placeholder="1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s or paste full Sheet link"
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-mono font-bold text-blue-700 focus:border-blue-500 focus:outline-none"
               />
               <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                ðŸ’¡ Tip: You can paste the complete Google Sheet link directly here. The CRM will automatically extract the ID!
+                💡 Tip: You can paste the complete Google Sheet link directly here. The CRM will automatically extract the ID!
               </p>
             </div>
 

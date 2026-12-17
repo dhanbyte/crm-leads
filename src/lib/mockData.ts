@@ -24,10 +24,10 @@ export const INITIAL_CALL_LOGS: CallLog[] = [];
 
 export const INITIAL_SHEET_CONFIG: SheetConfig = {
   id: 'sheet-config-1',
-  name: 'Jhodpur Ecom Hub Leads',
-  spreadsheetId: '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
+  name: 'Flipkart Seller Leads',
+  spreadsheetId: '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s',
   sheetName: 'Sheet1',
-  csvUrl: 'https://docs.google.com/spreadsheets/d/1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME/export?format=csv',
+  csvUrl: 'https://docs.google.com/spreadsheets/d/1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s/export?format=csv',
   fieldMapping: {
     nameColumn: 'full_name',
     phoneColumn: 'phone_number',
@@ -36,7 +36,7 @@ export const INITIAL_SHEET_CONFIG: SheetConfig = {
   },
   customQuestionColumns: [
     'Do You Have A Gst Number',
-    'Which Platform Do You Sell On Or Plan To Sell On',
+    'Do You Have A Flipkart Seller Account',
     'Are You Based In Rajasthan'
   ],
   autoAssignEnabled: true,

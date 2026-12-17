@@ -95,7 +95,7 @@ function parseCSV(text: string): string[][] {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
-    const spreadsheetId = body.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME';
+    const spreadsheetId = body.spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s';
     const sheetName = body.sheetName || 'Sheet1';
     const apiKey = body.apiKey;
 
@@ -251,9 +251,10 @@ export async function POST(req: NextRequest) {
         let val = row[colIdx];
         if (val) {
           if (/<test lead: dummy data for|dummy data|test lead/i.test(val)) {
-            if (/platform|selling|sell/i.test(rawHeader)) val = 'Amazon & Flipkart';
+            if (/seller.*account|flipkart/i.test(rawHeader)) val = '✅ Yes';
             else if (/gst/i.test(rawHeader)) val = '✅ Yes';
             else if (/rajasthan/i.test(rawHeader)) val = '✅ Yes';
+            else if (/platform|selling|sell/i.test(rawHeader)) val = 'Flipkart';
             else val = '✅ Yes';
           } else if (/^\s*yes\b/i.test(val)) {
             val = '✅ Yes';
@@ -291,8 +292,8 @@ export async function POST(req: NextRequest) {
         name,
         phone: cleanPhone,
         email: email || undefined,
-        source: source || 'jhodpur ecom hub',
-        sheetId: spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
+        source: source || 'flipkart',
+        sheetId: spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s',
         customFields,
         priority,
         sheetRowId: `row-${i + 1}`,

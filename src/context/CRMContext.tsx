@@ -150,6 +150,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const callLogsRef = useRef<CallLog[]>([]);
   // Block Firestore real-time listener from overwriting leads during Clean & Sync
   const isSyncingRef = useRef(false);
+  // Prevent boot auto-scan from overwriting existing Firestore leads before initial hydration finishes
+  const hasLoadedFromFirestoreRef = useRef(false);
   // Track recent local edits by phone/id to prevent in-flight Firestore snapshot overrides
   const localUpdatesRef = useRef<Map<string, number>>(new Map());
 
@@ -234,7 +236,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const res = await fetch('/api/sheets/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME' })
+          body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s' })
         });
         const data = await res.json();
         if (data.success && data.leads) {
@@ -247,6 +249,15 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (leadsToProcess.length === 0) {
       return { addedCount: 0, message: 'Google Sheet checked. No new rows found.' };
+    }
+
+    // Ensure Firestore leads are loaded before merging so we never reset worked leads to 'new'
+    let dbSeedLeads: Lead[] = [];
+    if (!hasLoadedFromFirestoreRef.current) {
+      try {
+        dbSeedLeads = await fetchAllLeadsFromFirestore();
+        hasLoadedFromFirestoreRef.current = true;
+      } catch (e) {}
     }
 
     // Deduplicate incoming items themselves by phone key (sheet may have duplicates)
@@ -275,6 +286,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Build existing map keyed by last-10-digit phone key for fuzzy matching
       const existingByPhoneKey = new Map<string, Lead>();
       const existingById = new Map<string, Lead>();
+      for (const l of dbSeedLeads) {
+        if (!isNewSheetLead(l) && l.source !== 'Manual Entry') continue;
+        existingByPhoneKey.set(phoneKey(l.phone), l);
+        existingById.set(l.id, l);
+      }
       for (const l of currentLeads) {
         existingByPhoneKey.set(phoneKey(l.phone), l);
         existingById.set(l.id, l);
@@ -282,7 +298,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const leadsToSave: Lead[] = [];
       // Only retain leads belonging to the active sheet or manually entered leads (purge old archive leads)
-      const activeCurrentLeads = currentLeads.filter(l => isNewSheetLead(l) || l.source === 'Manual Entry');
+      const activeCurrentLeads = (currentLeads.length > 0 ? currentLeads : dbSeedLeads).filter(l => isNewSheetLead(l) || l.source === 'Manual Entry');
       const resultMap = new Map<string, Lead>(activeCurrentLeads.map(l => [phoneKey(l.phone), l]));
 
       for (const item of leadsToProcess) {
@@ -311,10 +327,10 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           const modified: Lead = {
             ...existing,
-            sheetId: item.sheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
+            sheetId: item.sheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s',
             customFields: (item.customFields && Object.keys(item.customFields).length > 0) ? item.customFields : (existing.customFields || {}),
             email: existing.email || item.email || '',
-            source: item.source || existing.source || 'jhodpur ecom hub',
+            source: item.source || existing.source || 'flipkart',
             assignedTo: shouldReassign ? assignedId : existing.assignedTo,
             assignedToName: shouldReassign ? assignedName : existing.assignedToName,
             assignedAt: shouldReassign ? now : existing.assignedAt,
@@ -326,11 +342,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Brand new lead from sheet — auto-assign immediately
           const newLead: Lead = {
             id: deterministicId,
-            sheetId: item.sheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
+            sheetId: item.sheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s',
             name: item.name || 'Client',
             phone: item.phone,
             email: item.email || '',
-            source: item.source || 'jhodpur ecom hub',
+            source: item.source || 'flipkart',
             customFields: item.customFields || {},
             assignedTo: assignedId,
             assignedToName: assignedName,
@@ -393,7 +409,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const res = await fetch('/api/sheets/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME' })
+        body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s' })
       });
       const data = await res.json();
       if (!data.success || !Array.isArray(data.leads)) {
@@ -479,8 +495,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // ✅ PRESERVE: Keep all telecaller work (status, calls, notes)
           cleanedList.push({
             ...existing,                        // All staff data: status, calls, notes
-            sheetId: '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
-            source: item.source || existing.source || 'jhodpur ecom hub',
+            sheetId: '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s',
+            source: item.source || existing.source || 'flipkart',
             assignedTo: assignedId || null,
             assignedToName: assignedName,
             id: deterministicId,                // Normalize ID
@@ -506,11 +522,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           cleanedList.push({
             id: deterministicId,
-            sheetId: '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
+            sheetId: '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s',
             name: item.name || 'Client',
             phone: item.phone,
             email: item.email || '',
-            source: item.source || 'jhodpur ecom hub',
+            source: item.source || 'flipkart',
             customFields: item.customFields || {},
             assignedTo: assignedId,
             assignedToName: assignedName,
@@ -694,7 +710,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const savedUser = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
       const savedConfig = localStorage.getItem(STORAGE_KEYS.SHEET_CONFIG);
       const savedAuth = localStorage.getItem(STORAGE_KEYS.IS_AUTH);
-      const campaignConfigMigrated = localStorage.getItem('crm_clean_only_new_sheet_v4') === 'true';
+      const campaignConfigMigrated = localStorage.getItem('crm_clean_only_flipkart_v5') === 'true';
 
       if (savedLeads) {
         const parsed = JSON.parse(savedLeads);
@@ -745,10 +761,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const OLD_SHEET_IDS = [
           '1VZwM3N3CKVjD2hyQ7ncqgOlYnfvsoiL33dGMn9VCB4U',
           '1kJsWX_yOENKKjihAFc92ohO4GYmzH1CQ5ipntS0XsCQ',
+          '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME',
         ];
         const effectiveSpreadsheetId = 
           !parsedCfg.spreadsheetId || OLD_SHEET_IDS.includes(parsedCfg.spreadsheetId)
-            ? '1-oZ_qpWf62rCp2CINYBr_omy_3-sHPg1ak35F6MZVME'
+            ? '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s'
             : parsedCfg.spreadsheetId;
 
         // Also update questions if they match old set
@@ -772,7 +789,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.setItem(STORAGE_KEYS.SHEET_CONFIG, JSON.stringify(updatedConfig));
         saveSettingsToFirestore(updatedConfig);
       }
-      localStorage.setItem('crm_clean_only_new_sheet_v4', 'true');
+      localStorage.setItem('crm_clean_only_flipkart_v5', 'true');
 
       // Only restore auth session if explicitly saved as true
       // This prevents auto-admin-login on fresh/cleared browser
@@ -799,8 +816,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    // 3. Load leads from Firestore (cloud) â€” smart dedup: pick best-status lead per phone
+    // 3. Load leads from Firestore (cloud) — smart dedup: pick best-status lead per phone
     fetchAllLeadsFromFirestore().then(leadsFromDb => {
+      hasLoadedFromFirestoreRef.current = true;
       if (leadsFromDb && leadsFromDb.length > 0) {
         // Deduplicate by phone key â€” keep highest-priority status lead
         const priorityMap: Record<string, number> = {
@@ -1008,7 +1026,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const unsubLeads = subscribeToLeads((firestoreLeads) => {
-      if (isSyncingRef.current) return; // Sync in progress â€” ignore Firestore push
+      hasLoadedFromFirestoreRef.current = true;
+      if (isSyncingRef.current) return; // Sync in progress — ignore Firestore push
       if (!firestoreLeads || firestoreLeads.length === 0) return;
 
       setLeads(currentState => {

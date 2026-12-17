@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { 
   isAdMetadata, 
-  getLeadPlatform, 
+  getLeadSellerAccount, 
   getLeadGstStatus, 
   getLeadRajasthanStatus
 } from '@/lib/formatters';
@@ -54,7 +54,7 @@ export const CallModal: React.FC = () => {
   const lead = selectedLeadForCall;
   const nextCallNumber = (lead.totalCallsCount || 0) + 1;
 
-  const platformVal = getLeadPlatform(lead);
+  const sellerAccVal = getLeadSellerAccount(lead);
   const gstVal = getLeadGstStatus(lead);
   const rajasthanVal = getLeadRajasthanStatus(lead);
   const filteredQAs = Object.entries(lead.customFields || {}).filter(([q]) => !isAdMetadata(q));
@@ -127,7 +127,7 @@ export const CallModal: React.FC = () => {
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-slate-900">{lead.name}</h3>
                 <span className="rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2.5 py-0.5">
-                  🛒 {lead.source || 'jhodpur ecom hub'}
+                  🛒 {lead.source || 'flipkart'}
                 </span>
               </div>
               <p className="text-xs font-mono font-bold text-blue-600 mt-0.5">{lead.phone}</p>
@@ -160,16 +160,16 @@ export const CallModal: React.FC = () => {
               <HelpCircle className="h-3 w-3" /> Key Sheet Information:
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              {platformVal && (
-                <div className="rounded-xl bg-indigo-50 border border-indigo-200/80 p-2">
-                  <span className="text-[10px] text-indigo-700 font-semibold block truncate">🛒 Selling Platform:</span>
-                  <span className="font-bold text-indigo-950 block truncate">{platformVal}</span>
-                </div>
-              )}
               {gstVal && (
                 <div className="rounded-xl bg-emerald-50 border border-emerald-200/80 p-2">
                   <span className="text-[10px] text-emerald-700 font-semibold block truncate">🏛️ GST Number:</span>
                   <span className="font-bold text-emerald-950 block truncate">{gstVal}</span>
+                </div>
+              )}
+              {sellerAccVal && (
+                <div className="rounded-xl bg-indigo-50 border border-indigo-200/80 p-2">
+                  <span className="text-[10px] text-indigo-700 font-semibold block truncate">🛒 Flipkart Seller A/C:</span>
+                  <span className="font-bold text-indigo-950 block truncate">{sellerAccVal}</span>
                 </div>
               )}
               {rajasthanVal && (
@@ -179,7 +179,7 @@ export const CallModal: React.FC = () => {
                 </div>
               )}
               {filteredQAs
-                .filter(([q]) => !/platform|sell\s*on|plan\s*to\s*sell|gst|rajasthan/i.test(q))
+                .filter(([q]) => !/flipkart.*seller|seller.*account|gst|rajasthan/i.test(q))
                 .slice(0, 3)
                 .map(([q, a], idx) => (
                   <div key={idx} className="rounded-xl bg-white border border-slate-200/80 p-2">

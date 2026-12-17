@@ -47,7 +47,7 @@ export const LeadDetailsModal: React.FC = () => {
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold text-slate-900">{lead.name}</h2>
                 <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
-                  🛒 {lead.source || 'jhodpur ecom hub'}
+                  🛒 {lead.source || 'flipkart'}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">

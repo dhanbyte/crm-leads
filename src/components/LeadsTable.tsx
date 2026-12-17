@@ -9,8 +9,8 @@ import {
   formatDateTimeSafe, 
   getLeadAgeSafe, 
   isLeadAssignedToUser,
-  getLeadPlatform,
   getLeadGstStatus,
+  getLeadSellerAccount,
   getLeadRajasthanStatus
 } from '@/lib/formatters';
 import { 
@@ -79,7 +79,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
   const [staffFilter, setStaffFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [gstFilter, setGstFilter] = useState<string>('all');
-  const [platformFilter, setPlatformFilter] = useState<string>('all');
+  const [sellerAccFilter, setSellerAccFilter] = useState<string>('all');
   const [rajasthanFilter, setRajasthanFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'date' | 'calls' | 'name'>('date');
   const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
@@ -155,13 +155,11 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
         (gstFilter === 'yes' && (gstVal.includes('yes') || gstVal.includes('✅') || gstVal.includes('ha') || gstVal.includes('haan'))) ||
         (gstFilter === 'no' && (gstVal.includes('no') || gstVal.includes('❌') || gstVal.includes('nahi')));
 
-      // Platform Filter (Which Platform Do You Sell On Or Plan To Sell On)
-      const platVal = (getLeadPlatform(lead) || '').toLowerCase();
-      const matchesPlatform = platformFilter === 'all' ||
-        (platformFilter === 'amazon' && platVal.includes('amazon')) ||
-        (platformFilter === 'flipkart' && platVal.includes('flipkart')) ||
-        (platformFilter === 'meesho' && platVal.includes('meesho')) ||
-        (platformFilter === 'undecided' && (platVal.includes('decided') || platVal.includes('haven')));
+      // Flipkart Seller Account Filter (Do You Have A Flipkart Seller Account)
+      const sellerVal = (getLeadSellerAccount(lead) || '').toLowerCase();
+      const matchesSellerAcc = sellerAccFilter === 'all' ||
+        (sellerAccFilter === 'yes' && (sellerVal.includes('yes') || sellerVal.includes('active') || sellerVal.includes('✅') || sellerVal.includes('ha') || sellerVal.includes('haan'))) ||
+        (sellerAccFilter === 'no' && (sellerVal.includes('no') || sellerVal.includes('❌') || sellerVal.includes('nahi')));
 
       // Rajasthan Filter (Are You Based In Rajasthan)
       const rajVal = (getLeadRajasthanStatus(lead) || '').toLowerCase();
@@ -169,7 +167,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
         (rajasthanFilter === 'yes' && (rajVal.includes('yes') || rajVal.includes('✅') || rajVal.includes('ha') || rajVal.includes('haan'))) ||
         (rajasthanFilter === 'no' && (rajVal.includes('no') || rajVal.includes('❌') || rajVal.includes('nahi')));
 
-      return matchesSearch && matchesStatus && matchesStaff && matchesPriority && matchesGst && matchesPlatform && matchesRajasthan;
+      return matchesSearch && matchesStatus && matchesStaff && matchesPriority && matchesGst && matchesSellerAcc && matchesRajasthan;
     }).sort((a, b) => {
       // 1. Untouched 'new' leads ALWAYS show at the very TOP
       if (a.status === 'new' && b.status !== 'new') return -1;
@@ -180,12 +178,12 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [accessibleLeads, searchQuery, statusFilter, staffFilter, priorityFilter, gstFilter, platformFilter, rajasthanFilter, sortBy]);
+  }, [accessibleLeads, searchQuery, statusFilter, staffFilter, priorityFilter, gstFilter, sellerAccFilter, rajasthanFilter, sortBy]);
 
   // Reset to page 1 whenever any filter or search changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter, staffFilter, priorityFilter, gstFilter, platformFilter, rajasthanFilter, sortBy]);
+  }, [searchQuery, statusFilter, staffFilter, priorityFilter, gstFilter, sellerAccFilter, rajasthanFilter, sortBy]);
 
   // Pagination calculations
   const totalPages = pageSize === -1 ? 1 : Math.max(1, Math.ceil(filteredLeads.length / pageSize));
@@ -340,7 +338,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
 
   // Export to CSV (Admin Only)
   const handleExportCSV = () => {
-    const headers = ['Name', 'Phone', 'Email', 'Source', 'Status', 'Calls Count', 'Deal Value', 'Assigned To', 'GST Number', 'Selling Platform', 'Based in Rajasthan', 'Created Date'];
+    const headers = ['Name', 'Phone', 'Email', 'Source', 'Status', 'Calls Count', 'Deal Value', 'Assigned To', 'GST Number', 'Flipkart Seller Account', 'Based in Rajasthan', 'Created Date'];
     const rows = filteredLeads.map(l => [
       `"${l.name}"`,
       `"${l.phone}"`,
@@ -351,7 +349,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
       l.dealValue || 0,
       `"${l.assignedToName || 'Unassigned'}"`,
       `"${getLeadGstStatus(l) || ''}"`,
-      `"${getLeadPlatform(l) || ''}"`,
+      `"${getLeadSellerAccount(l) || ''}"`,
       `"${getLeadRajasthanStatus(l) || ''}"`,
       `"${formatDateSafe(l.createdAt)}"`
     ]);
@@ -539,18 +537,16 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
             <option value="no">❌ GST: No</option>
           </select>
 
-          {/* Platform Filter */}
+          {/* Flipkart Seller A/C Filter */}
           <select
-            value={platformFilter}
-            onChange={(e) => setPlatformFilter(e.target.value)}
+            value={sellerAccFilter}
+            onChange={(e) => setSellerAccFilter(e.target.value)}
             className="rounded-2xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 focus:border-blue-500 focus:outline-none shadow-xs appearance-none cursor-pointer"
             style={{ colorScheme: 'light' }}
           >
-            <option value="all">🛒 Platform: All</option>
-            <option value="amazon">📦 Amazon</option>
-            <option value="flipkart">🛍️ Flipkart</option>
-            <option value="meesho">🟣 Meesho</option>
-            <option value="undecided">🤔 Not Decided</option>
+            <option value="all">🛒 Flipkart A/C: All</option>
+            <option value="yes">✅ Flipkart A/C: Yes</option>
+            <option value="no">❌ Flipkart A/C: No</option>
           </select>
 
           {/* Rajasthan Filter */}
@@ -696,12 +692,13 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
         ) : (
           paginatedLeads.map((lead) => {
             const isSelected = selectedLeadIds.includes(lead.id);
-            const platformVal = getLeadPlatform(lead);
+            const sellerAccVal = getLeadSellerAccount(lead) || '—';
             const gstVal = getLeadGstStatus(lead) || 'No';
             const rajasthanVal = getLeadRajasthanStatus(lead) || '—';
             const callsCount = lead.totalCallsCount || 0;
 
             const isGstYes = gstVal.toLowerCase().includes('yes') || gstVal.includes('✅') || gstVal.toLowerCase().includes('ha');
+            const isSellerYes = sellerAccVal.toLowerCase().includes('yes') || sellerAccVal.includes('✅') || sellerAccVal.toLowerCase().includes('ha') || sellerAccVal.toLowerCase().includes('active');
             const isRajYes = rajasthanVal.toLowerCase().includes('yes') || rajasthanVal.includes('✅') || rajasthanVal.toLowerCase().includes('ha');
 
             return (
@@ -781,7 +778,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                       <div className="flex flex-wrap items-center gap-1 mt-1.5">
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                          🛒 {lead.source || 'jhodpur ecom hub'}
+                          🛒 {lead.source || 'flipkart'}
                         </span>
                       </div>
                     </div>{/* closes min-w-0 (name+phone wrapper) */}
@@ -804,11 +801,15 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                 {/* MIDDLE: 3 Key Qualification Details in 1 Row */}
                 <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
                   
-                  {/* Detail 1: Selling Platform */}
-                  <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-2 flex flex-col items-center justify-center text-indigo-950">
-                    <span className="text-[10px] font-semibold text-slate-500 block uppercase tracking-wider">Platform</span>
-                    <span className="text-[11px] font-bold truncate mt-0.5 text-indigo-700" title={platformVal || 'Ecommerce'}>
-                      🛒 {platformVal ? platformVal.replace(/Selling/i, '').trim() : 'Ecommerce'}
+                  {/* Detail 1: Flipkart Seller A/C */}
+                  <div className={`rounded-2xl border p-2 flex flex-col items-center justify-center ${
+                    isSellerYes
+                      ? 'bg-indigo-50/80 border-indigo-200 text-indigo-900'
+                      : 'bg-slate-50 border-slate-200 text-slate-800'
+                  }`}>
+                    <span className="text-[10px] font-semibold text-slate-500 block uppercase tracking-wider">Flipkart A/C</span>
+                    <span className="text-xs font-bold truncate mt-0.5">
+                      {isSellerYes ? '✅ Yes' : sellerAccVal === '—' ? '—' : '❌ No'}
                     </span>
                   </div>
 
@@ -919,7 +920,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                   </button>
                 </th>
                 <th className="py-4 pl-2 pr-2">Client / Lead</th>
-                <th className="px-3 py-4">Sheet Answers (Platform • GST • Rajasthan)</th>
+                <th className="px-3 py-4">Sheet Answers (GST • Flipkart A/C • Rajasthan)</th>
                 
                 {/* Assigned Staff Column (Super Admin Only) */}
                 {currentUser.role === 'admin' && (
@@ -945,7 +946,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                 paginatedLeads.map((lead) => {
                   const statusInfo = getStatusBadge(lead.status);
                   const isSelected = selectedLeadIds.includes(lead.id);
-                  const platformVal = getLeadPlatform(lead);
+                  const sellerAccVal = getLeadSellerAccount(lead);
                   const gstVal = getLeadGstStatus(lead);
                   const rajasthanVal = getLeadRajasthanStatus(lead);
 
@@ -998,7 +999,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                             <div className="flex flex-wrap items-center gap-1 mt-1">
                               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                                🛒 {lead.source || 'jhodpur ecom hub'}
+                                🛒 {lead.source || 'flipkart'}
                               </span>
                             </div>
 
@@ -1019,13 +1020,6 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                           className="cursor-pointer space-y-1.5 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-2.5 transition-colors hover:border-pink-300 hover:bg-pink-50/30"
                         >
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                            {platformVal && (
-                              <span className="px-2 py-0.5 rounded-md font-bold text-[10px] border bg-indigo-50 text-indigo-700 border-indigo-200 flex items-center gap-1" title={platformVal}>
-                                <span>🛒</span>
-                                <span className="truncate max-w-[150px]">{platformVal}</span>
-                              </span>
-                            )}
-
                             {gstVal && (
                               <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] border ${
                                 gstVal.includes('Yes') || gstVal.includes('✅') || gstVal.toLowerCase().includes('ha') 
@@ -1033,6 +1027,12 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                                   : 'bg-rose-50 text-rose-700 border-rose-200'
                               }`}>
                                 🏛️ GST: {gstVal}
+                              </span>
+                            )}
+
+                            {sellerAccVal && (
+                              <span className="px-2 py-0.5 rounded-md font-bold text-[10px] border bg-indigo-50 text-indigo-700 border-indigo-200 truncate max-w-[160px]" title={sellerAccVal}>
+                                🛒 Flipkart A/C: {sellerAccVal}
                               </span>
                             )}
 
