@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Lead, UserStaff, CallLog, SheetConfig, CallOutcome, LeadStatus, CRMStats } from '@/types/crm';
 import { INITIAL_ADMIN, INITIAL_STAFF, INITIAL_LEADS, INITIAL_CALL_LOGS, INITIAL_SHEET_CONFIG } from '@/lib/mockData';
-import { isNewSheetLead } from '@/lib/formatters';
+import { dedupeLeadsByPhone, isFakeLead, isNewSheetLead } from '@/lib/formatters';
 import { 
   subscribeToLeads, 
   subscribeToStaff, 
@@ -78,7 +78,7 @@ interface CRMContextType {
   rescheduleFollowUp: (leadId: string, nextDate: string, notes?: string) => void;
 
   // Staff Operations
-  addStaff: (data: { name: string; email: string; phone?: string; role: 'admin' | 'staff'; dailyLeadLimit?: number; password?: string }) => UserStaff;
+  addStaff: (data: { name: string; email: string; phone?: string; role: 'admin' | 'staff'; dailyLeadLimit?: number; password?: string }) => Promise<UserStaff>;
   toggleStaffStatus: (staffId: string) => void;
   updateStaff: (staffId: string, data: Partial<UserStaff>) => void;
   deleteStaff: (staffId: string) => void;
@@ -109,6 +109,8 @@ const STORAGE_KEYS = {
   CURRENT_USER: 'crm_real_user_v13',
   SHEET_CONFIG: 'crm_real_config_v13',
   IS_AUTH: 'crm_real_auth_v13',
+  DELETED_STAFF: 'crm_deleted_staff_v1',
+  STAFF_OVERRIDES: 'crm_staff_overrides_v1',
 };
 
 // Strict check to discard any fake/mock staff
@@ -146,6 +148,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const roundRobinPointerRef = useRef(0);
   const rawStaffRef = useRef<UserStaff[]>([]);
+  const deletedStaffIdsRef = useRef<Set<string>>(new Set());
+  const staffOverridesRef = useRef<Map<string, UserStaff>>(new Map());
   const sheetConfigRef = useRef<SheetConfig>(INITIAL_SHEET_CONFIG);
   const callLogsRef = useRef<CallLog[]>([]);
   // Block Firestore real-time listener from overwriting leads during Clean & Sync
@@ -263,7 +267,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Deduplicate incoming items themselves by phone key (sheet may have duplicates)
     const seenIncoming = new Set<string>();
     leadsToProcess = leadsToProcess.filter(item => {
-      if (!item.phone) return false;
+      if (!item.phone || isFakeLead(item)) return false;
       const key = phoneKey(item.phone);
       if (!key || key.length < 8) return false;
       if (seenIncoming.has(key)) return false;
@@ -286,23 +290,20 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Build existing map keyed by last-10-digit phone key for fuzzy matching
       const existingByPhoneKey = new Map<string, Lead>();
       const existingById = new Map<string, Lead>();
-      for (const l of dbSeedLeads) {
-        if (!isNewSheetLead(l) && l.source !== 'Manual Entry') continue;
-        existingByPhoneKey.set(phoneKey(l.phone), l);
-        existingById.set(l.id, l);
-      }
-      for (const l of currentLeads) {
+      for (const l of dedupeLeadsByPhone([...dbSeedLeads, ...currentLeads])) {
+        if (isFakeLead(l) || (!isNewSheetLead(l) && l.source !== 'Manual Entry')) continue;
         existingByPhoneKey.set(phoneKey(l.phone), l);
         existingById.set(l.id, l);
       }
 
       const leadsToSave: Lead[] = [];
       // Only retain leads belonging to the active sheet or manually entered leads (purge old archive leads)
-      const activeCurrentLeads = (currentLeads.length > 0 ? currentLeads : dbSeedLeads).filter(l => isNewSheetLead(l) || l.source === 'Manual Entry');
+      const activeCurrentLeads = dedupeLeadsByPhone((currentLeads.length > 0 ? currentLeads : dbSeedLeads)
+        .filter(l => !isFakeLead(l) && (isNewSheetLead(l) || l.source === 'Manual Entry')));
       const resultMap = new Map<string, Lead>(activeCurrentLeads.map(l => [phoneKey(l.phone), l]));
 
       for (const item of leadsToProcess) {
-        if (!item.phone) continue;
+        if (!item.phone || isFakeLead(item)) continue;
         const pKey = phoneKey(item.phone);
 
         // Use deterministic ID from sync API (lead_sheet_<phoneKey>)
@@ -426,6 +427,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Multiple phone formats are handled by last-10-digit key
       const existingMap = new Map<string, Lead>();
       firestoreLeads.forEach(l => {
+        if (isFakeLead(l)) return;
         const key = phoneKey(l.phone);
         if (key) {
           const current = existingMap.get(key);
@@ -441,6 +443,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // Also include any leads from current React state not yet in Firestore
       leads.forEach(l => {
+        if (isFakeLead(l)) return;
         const key = phoneKey(l.phone);
         if (key && !existingMap.has(key)) {
           existingMap.set(key, l);
@@ -470,7 +473,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let newCount = 0;
 
       for (const item of sheetLeads) {
-        if (!item.phone) continue;
+        if (!item.phone || isFakeLead(item)) continue;
         const pKey = phoneKey(item.phone);
         if (!pKey || seenPhones.has(pKey)) continue;
         seenPhones.add(pKey);
@@ -706,6 +709,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const savedLeads = localStorage.getItem(STORAGE_KEYS.LEADS);
       const savedStaff = localStorage.getItem(STORAGE_KEYS.STAFF);
+      const deletedStaff = localStorage.getItem(STORAGE_KEYS.DELETED_STAFF);
+      const staffOverrides = localStorage.getItem(STORAGE_KEYS.STAFF_OVERRIDES);
       const savedCalls = localStorage.getItem(STORAGE_KEYS.CALLS);
       const savedUser = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
       const savedConfig = localStorage.getItem(STORAGE_KEYS.SHEET_CONFIG);
@@ -716,7 +721,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const parsed = JSON.parse(savedLeads);
         if (Array.isArray(parsed) && parsed.length > 0) {
           // Only retain active sheet leads & manual entries (purge old archive leads from localStorage)
-          const activeOnly = parsed.filter(l => isNewSheetLead(l) || l.source === 'Manual Entry');
+          const activeOnly = dedupeLeadsByPhone(parsed.filter(l => !isFakeLead(l) && (isNewSheetLead(l) || l.source === 'Manual Entry')));
           initialLeads = activeOnly;
           setLeads(activeOnly);
           if (activeOnly.length !== parsed.length) {
@@ -731,6 +736,19 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const cleanStaff = parsed.filter(s => !isLegacyMockStaff(s));
           setRawStaff(cleanStaff);
         }
+      }
+      if (deletedStaff) {
+        const ids = JSON.parse(deletedStaff);
+        if (Array.isArray(ids)) deletedStaffIdsRef.current = new Set(ids);
+      }
+      if (staffOverrides) {
+        const overrides = JSON.parse(staffOverrides);
+        if (Array.isArray(overrides)) staffOverridesRef.current = new Map(overrides);
+      }
+      if (deletedStaffIdsRef.current.size > 0 || staffOverridesRef.current.size > 0) {
+        setRawStaff(current => current
+          .filter(staff => !deletedStaffIdsRef.current.has(staff.uid))
+          .map(staff => staffOverridesRef.current.get(staff.uid) || staff));
       }
 
       if (savedCalls) {
@@ -808,7 +826,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // 2. Fetch clean staff from DB - merge with localStorage staff, don't overwrite if DB is empty
     fetchAllStaffFromFirestore().then(staffFromDb => {
       if (staffFromDb && Array.isArray(staffFromDb) && staffFromDb.length > 0) {
-        const clean = staffFromDb.filter(s => !isLegacyMockStaff(s));
+        const clean = staffFromDb
+          .filter(s => !isLegacyMockStaff(s) && !deletedStaffIdsRef.current.has(s.uid))
+          .map(s => staffOverridesRef.current.get(s.uid) || s);
         if (clean.length > 0) {
           setRawStaff(clean);
           try { localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(clean)); } catch(e){}
@@ -821,27 +841,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       hasLoadedFromFirestoreRef.current = true;
       if (leadsFromDb && leadsFromDb.length > 0) {
         // Deduplicate by phone key â€” keep highest-priority status lead
-        const priorityMap: Record<string, number> = {
-          won: 7, interested: 6, followup: 5, contacted: 4,
-          call_not_picked: 3, not_interested: 2, new: 1
-        };
-        const byPhone = new Map<string, Lead>();
-        leadsFromDb.forEach(lead => {
-          if (!isNewSheetLead(lead) && lead.source !== 'Manual Entry') return;
-          const pKey = (lead.phone || '').replace(/\D/g, '').slice(-10);
-          if (!pKey || pKey.length < 8) return;
-          const existing = byPhone.get(pKey);
-          if (!existing) {
-            byPhone.set(pKey, lead);
-          } else {
-            const newP = priorityMap[lead.status] || 1;
-            const curP = priorityMap[existing.status] || 1;
-            if (newP > curP || (newP === curP && (lead.totalCallsCount || 0) > (existing.totalCallsCount || 0))) {
-              byPhone.set(pKey, lead);
-            }
-          }
-        });
-        const deduped = Array.from(byPhone.values());
+        const deduped = dedupeLeadsByPhone(leadsFromDb.filter(lead =>
+          isNewSheetLead(lead) || lead.source === 'Manual Entry'
+        ));
         setLeads(deduped);
         try { localStorage.setItem(STORAGE_KEYS.LEADS, JSON.stringify(deduped)); } catch(e){}
       }
@@ -870,6 +872,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const incomingDedupedMap = new Map<string, Lead>();
       
       incoming.forEach(lead => {
+        if (isFakeLead(lead)) return;
         const pKey = getPhoneKey(lead.phone);
         const nName = normalizeName(lead.name);
         const matchKey = pKey && pKey.length >= 8 ? `p_${pKey}` : (nName ? `n_${nName}` : `id_${lead.id}`);
@@ -881,9 +884,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Merge duplicates: pick best status, merge custom fields, max calls
           const incP = statusPriority[lead.status] || 1;
           const curP = statusPriority[existing.status] || 1;
-          const chooseIncoming = incP > curP || 
-            (incP === curP && (lead.totalCallsCount || 0) > (existing.totalCallsCount || 0)) ||
-            (incP === curP && new Date(lead.updatedAt || 0).getTime() > new Date(existing.updatedAt || 0).getTime());
+          const leadCalls = lead.totalCallsCount || 0;
+          const existingCalls = existing.totalCallsCount || 0;
+          const chooseIncoming = leadCalls > existingCalls ||
+            (leadCalls === existingCalls && incP > curP) ||
+            (leadCalls === existingCalls && incP === curP && new Date(lead.updatedAt || 0).getTime() > new Date(existing.updatedAt || 0).getTime());
 
           const base = chooseIncoming ? lead : existing;
           const other = chooseIncoming ? existing : lead;
@@ -1012,7 +1017,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // Step 4: Retain only active-sheet / manual local leads not yet in incoming snapshot
       currentState.forEach(lead => {
-        if (!isNewSheetLead(lead) && lead.source !== 'Manual Entry') return;
+        if (isFakeLead(lead) || (!isNewSheetLead(lead) && lead.source !== 'Manual Entry')) return;
         if (!matchedCurrentIds.has(lead.id)) {
           const pKey = getPhoneKey(lead.phone);
           const alreadyIncluded = mergedList.some(m => m.id === lead.id || (pKey && getPhoneKey(m.phone) === pKey));
@@ -1046,7 +1051,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const unsubStaff = subscribeToStaff((firestoreStaff) => {
       if (firestoreStaff && Array.isArray(firestoreStaff)) {
-        const clean = firestoreStaff.filter(s => !isLegacyMockStaff(s));
+        const clean = firestoreStaff
+          .filter(s => !isLegacyMockStaff(s) && !deletedStaffIdsRef.current.has(s.uid))
+          .map(s => staffOverridesRef.current.get(s.uid) || s);
         // ONLY update staff if Firestore returned real staff - never overwrite with empty list
         if (clean.length > 0) {
           setRawStaff(clean);
@@ -1701,11 +1708,16 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [recordLocalLeadUpdate]);
 
   // Staff Operations
-  const addStaff = useCallback((data: { name: string; email: string; phone?: string; role: 'admin' | 'staff'; dailyLeadLimit?: number; password?: string }): UserStaff => {
+  const addStaff = useCallback(async (data: { name: string; email: string; phone?: string; role: 'admin' | 'staff'; dailyLeadLimit?: number; password?: string }): Promise<UserStaff> => {
+    const normalizedEmail = data.email.trim().toLowerCase();
+    if (rawStaffRef.current.some(staff => staff.email.trim().toLowerCase() === normalizedEmail)) {
+      throw new Error('A staff account with this email already exists.');
+    }
+
     const newStaff: UserStaff = {
-      uid: `staff-${Date.now()}`,
+      uid: `staff-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`,
       name: data.name,
-      email: data.email,
+      email: normalizedEmail,
       password: data.password || 'password123',
       phone: data.phone || '+91 90000 00000',
       role: data.role,
@@ -1726,9 +1738,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {}
       return updated;
     });
-
-    // Save to Firestore DB immediately
-    saveStaffToFirestore(newStaff);
+    // Keep staff creation available when the cloud is temporarily unreachable.
+    // Local storage is the app's offline fallback; sync to Firestore/API in background.
+    void saveStaffToFirestore(newStaff);
 
     // Auto-enable this staff in lead distribution pool & turn on auto-assign
     setSheetConfig(prev => {
@@ -1780,7 +1792,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const updated = prev.map(s => {
         if (s.uid === staffId) {
           const modified = { ...s, isActive: !s.isActive };
-          saveStaffToFirestore(modified);
+          staffOverridesRef.current.set(staffId, modified);
+          try {
+            localStorage.setItem(STORAGE_KEYS.STAFF_OVERRIDES, JSON.stringify(Array.from(staffOverridesRef.current.entries())));
+          } catch (e) {}
+          void saveStaffToFirestore(modified);
           return modified;
         }
         return s;
@@ -1810,6 +1826,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const deleteStaff = useCallback((staffId: string) => {
+    deletedStaffIdsRef.current.add(staffId);
+    try { localStorage.setItem(STORAGE_KEYS.DELETED_STAFF, JSON.stringify(Array.from(deletedStaffIdsRef.current))); } catch (e) {}
     setRawStaff(prev => {
       const updated = prev.filter(s => s.uid !== staffId);
       try {
@@ -1817,7 +1835,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {}
       return updated;
     });
-    deleteStaffFromFirestore(staffId);
+    void deleteStaffFromFirestore(staffId);
     setSheetConfig(prev => {
       const updated = {
         ...prev,

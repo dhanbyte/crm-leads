@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCRM } from '@/context/CRMContext';
-import { X, UserPlus, CheckCircle2, Lock, Eye, EyeOff } from 'lucide-react';
+import { X, UserPlus, CheckCircle2, Eye, EyeOff, AlertCircle } from 'lucide-react';
 
 export const AddStaffModal: React.FC = () => {
   const { isAddStaffModalOpen, setIsAddStaffModalOpen, addStaff } = useCRM();
@@ -14,28 +14,33 @@ export const AddStaffModal: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'admin' | 'staff'>('staff');
   const [dailyLeadLimit, setDailyLeadLimit] = useState('25');
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   if (!isAddStaffModalOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError('');
     if (!name.trim() || !email.trim()) {
-      alert('Please enter staff name and email.');
+      setSaveError('Please enter staff name and email.');
       return;
     }
     if (!password.trim() || password.trim().length < 4) {
-      alert('Password must be at least 4 characters.');
+      setSaveError('Password must be at least 4 characters.');
       return;
     }
 
-    const newStaff = addStaff({
+    setIsSaving(true);
+    try {
+      await addStaff({
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phone.trim() || '+91 90000 00000',
       role,
       dailyLeadLimit: Number(dailyLeadLimit) || 25,
       password: password.trim(),
-    } as any);
+      });
 
     // Show credentials clearly so admin can share with telecaller
     alert(
@@ -46,11 +51,16 @@ export const AddStaffModal: React.FC = () => {
       `Share these credentials with the telecaller to login.`
     );
 
-    setIsAddStaffModalOpen(false);
-    setName('');
-    setEmail('');
-    setPassword('password123');
-    setPhone('');
+      setIsAddStaffModalOpen(false);
+      setName('');
+      setEmail('');
+      setPassword('password123');
+      setPhone('');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save staff. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -77,6 +87,12 @@ export const AddStaffModal: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {saveError && (
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">Staff Full Name *</label>
             <input
@@ -140,7 +156,7 @@ export const AddStaffModal: React.FC = () => {
               <label className="block text-xs font-bold text-slate-700 mb-1">Role</label>
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value as any)}
+                onChange={(e) => setRole(e.target.value as 'admin' | 'staff')}
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
               >
                 <option value="staff">Sales / Telecaller</option>
@@ -169,10 +185,11 @@ export const AddStaffModal: React.FC = () => {
             </button>
             <button
               type="submit"
+              disabled={isSaving}
               className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-pink-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/25 hover:opacity-90 active:scale-95"
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>Create Credentials</span>
+              <span>{isSaving ? 'Saving…' : 'Create Credentials'}</span>
             </button>
           </div>
         </form>

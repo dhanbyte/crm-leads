@@ -1,3 +1,5 @@
+import type { Lead } from '@/types/crm';
+
 /**
  * Safe date formatters that avoid SSR / Client hydration mismatches
  */
@@ -242,3 +244,78 @@ export function isOldSheetLead(lead?: any | null): boolean {
   return !isNewSheetLead(lead);
 }
 
+/** Reject known test/demo records before they enter or rehydrate into the CRM. */
+export function isFakeLead(lead?: Partial<Lead> | null): boolean {
+  if (!lead) return true;
+
+  const identity = [lead.name, lead.phone, lead.email, lead.source]
+    .filter(Boolean)
+    .join(' ');
+  const customFieldValues = Object.values(lead.customFields || {}).join(' ');
+  if (/<test lead: dummy data|test\s*lead|dummy\s*(lead|data)|test@meta\.com|demo client|test client/i.test(`${identity} ${customFieldValues}`)) {
+    return true;
+  }
+
+  const digits = String(lead.phone || '').replace(/\D/g, '');
+  const last10 = digits.slice(-10);
+  if (last10.length === 10) {
+    if (/^(\d)\1{9}$/.test(last10) || /^98765432\d{2}$/.test(last10)) return true;
+    const values = [...last10].map(Number);
+    const ascending = values.every((digit, index) => digit === (values[0] + index) % 10);
+    const descending = values.every((digit, index) => digit === (values[0] - index + 10) % 10);
+    if (ascending || descending) return true;
+  }
+
+  return false;
+}
+
+/** Collapse duplicate phone records while retaining the record with the most staff work. */
+export function dedupeLeadsByPhone(leads: Lead[]): Lead[] {
+  const priority: Record<string, number> = {
+    won: 7, interested: 6, followup: 5, contacted: 4,
+    call_not_picked: 3, not_interested: 2, new: 1,
+  };
+  const byKey = new Map<string, Lead>();
+
+  for (const lead of leads) {
+    if (isFakeLead(lead)) continue;
+    const digits = (lead.phone || '').replace(/\D/g, '');
+    const key = digits.length >= 8 ? digits.slice(-10) : `id:${lead.id}`;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, lead);
+      continue;
+    }
+
+    const leadCalls = lead.totalCallsCount || 0;
+    const existingCalls = existing.totalCallsCount || 0;
+    const leadTime = new Date(lead.updatedAt || lead.createdAt || 0).getTime();
+    const existingTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+    const useLead = leadCalls > existingCalls ||
+      (leadCalls === existingCalls && (priority[lead.status] || 1) > (priority[existing.status] || 1)) ||
+      (leadCalls === existingCalls && (priority[lead.status] || 1) === (priority[existing.status] || 1) && leadTime > existingTime);
+    const preferred = useLead ? lead : existing;
+    const other = useLead ? existing : lead;
+
+    byKey.set(key, {
+      ...other,
+      ...preferred,
+      id: lead.id.startsWith('lead_sheet_') ? lead.id : (existing.id.startsWith('lead_sheet_') ? existing.id : preferred.id),
+      name: preferred.name && !/^(client|lead\s*#)/i.test(preferred.name) ? preferred.name : other.name,
+      phone: preferred.phone || other.phone,
+      email: preferred.email || other.email,
+      totalCallsCount: Math.max(leadCalls, existingCalls),
+      assignedTo: preferred.assignedTo || other.assignedTo || null,
+      assignedToName: preferred.assignedToName || other.assignedToName,
+      customFields: { ...(other.customFields || {}), ...(preferred.customFields || {}) },
+      lastCallAt: preferred.lastCallAt || other.lastCallAt,
+      lastCallOutcome: preferred.lastCallOutcome || other.lastCallOutcome,
+      lastCallNotes: preferred.lastCallNotes || other.lastCallNotes,
+      nextFollowUpDate: preferred.nextFollowUpDate || other.nextFollowUpDate,
+      followUpNotes: preferred.followUpNotes || other.followUpNotes,
+      dealValue: Math.max(lead.dealValue || 0, existing.dealValue || 0) || undefined,
+    });
+  }
+
+  return Array.from(byKey.values());
+}

@@ -33,7 +33,6 @@ function getPhoneKey(phone: string): string {
 // Strict check to discard fake, invalid, or test numbers
 function isValidRealPhone(phone: string): boolean {
   if (!phone) return false;
-  if (/test\s*lead|dummy/i.test(phone)) return true; // Support Meta Lead Ads test leads
   const digits = phone.replace(/\D/g, '');
   const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
   if (last10.length !== 10) return false;
@@ -42,7 +41,10 @@ function isValidRealPhone(phone: string): boolean {
   // Discard all identical digits (e.g., 9999999999, 0000000000)
   if (/^(\d)\1{9}$/.test(last10)) return false;
   // Discard obvious sequences
-  if (last10 === '1234567890' || last10 === '0123456789' || last10 === '9876543210') return false;
+  if (/^98765432\d{2}$/.test(last10)) return false; // Reject generated Meta test phones from older imports.
+  const values = [...last10].map(Number);
+  if (values.every((digit, index) => digit === (values[0] + index) % 10)) return false;
+  if (values.every((digit, index) => digit === (values[0] - index + 10) % 10)) return false;
   return true;
 }
 
@@ -107,7 +109,6 @@ export async function POST(req: NextRequest) {
       `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv`
     ];
 
-    let lastError: Error | null = null;
     let fetched = false;
 
     if (spreadsheetId && apiKey) {
@@ -134,8 +135,8 @@ export async function POST(req: NextRequest) {
               }
             }
           }
-        } catch (e: any) {
-          lastError = e;
+        } catch {
+          // Try the next public CSV export format.
         }
       }
     }
@@ -191,9 +192,9 @@ export async function POST(req: NextRequest) {
       const row = rows[i];
       if (!row || row.length === 0) continue;
 
-      let name = nameIdx !== -1 && row[nameIdx] ? row[nameIdx].trim() : `Lead #${i}`;
-      let rawPhone = phoneIdx !== -1 && row[phoneIdx] ? row[phoneIdx].trim() : '';
-      let email = emailIdx !== -1 && row[emailIdx] ? row[emailIdx].trim() : '';
+      let name = nameIdx !== -1 && row[nameIdx] ? row[nameIdx].trim() : '';
+      const rawPhone = phoneIdx !== -1 && row[phoneIdx] ? row[phoneIdx].trim() : '';
+      const email = emailIdx !== -1 && row[emailIdx] ? row[emailIdx].trim() : '';
       
       let source = '';
       if (formNameIdx !== -1 && row[formNameIdx]?.trim()) {
@@ -208,29 +209,14 @@ export async function POST(req: NextRequest) {
         source = 'Ecommerce Lead Form';
       }
 
-      let assignedRaw = assignedIdx !== -1 && row[assignedIdx] ? row[assignedIdx].trim() : '';
+      const assignedRaw = assignedIdx !== -1 && row[assignedIdx] ? row[assignedIdx].trim() : '';
 
-      // Clean phone number
-      let cleanPhone = normalizePhone(rawPhone);
-      if (!cleanPhone && row[rawHeaders.length - 1]) {
-        cleanPhone = normalizePhone(row[rawHeaders.length - 1]);
-      }
+      // Drop test tool rows before parsing. Never turn test data into synthetic phone numbers.
+      const isMetaTest = row.some(cell => /<test lead: dummy data|test\s*lead|dummy\s*(lead|data)|test@meta\.com/i.test(cell));
+      if (isMetaTest || /^(demo client|test client|dummy lead)/i.test(name)) continue;
 
-      // Check if this row is a Meta Lead Ads testing tool dummy lead
-      const isMetaTest = 
-        !cleanPhone && (
-          /test\s*lead|dummy/i.test(rawPhone) || 
-          /test\s*lead|dummy/i.test(name) || 
-          /test@meta\.com/i.test(email) ||
-          row.some(cell => /<test lead: dummy data/i.test(cell))
-        );
-
-      if (isMetaTest) {
-        cleanPhone = `+9198765432${String(i).padStart(2, '0')}`;
-        if (/test\s*lead|dummy/i.test(name)) {
-          name = `Test Client #${i} (Meta Lead)`;
-        }
-      }
+      // Clean phone number. Never guess it from an unrelated last column.
+      const cleanPhone = normalizePhone(rawPhone);
 
       const phoneKey = getPhoneKey(cleanPhone);
       if (!phoneKey || !isValidRealPhone(cleanPhone)) continue;
@@ -238,11 +224,7 @@ export async function POST(req: NextRequest) {
       seenPhoneKeys.add(phoneKey);
 
       // Clean name
-      if (/test\s*lead|dummy/i.test(name)) {
-        name = `Demo Client #${phoneKey.slice(-4)}`;
-      } else {
-        name = name.replace(/[?_]/g, ' ').replace(/\s+/g, ' ').trim() || `Client ${phoneKey.slice(-4)}`;
-      }
+      name = name.replace(/[?_]/g, ' ').replace(/\s+/g, ' ').trim() || `Client ${phoneKey.slice(-4)}`;
 
       // Parse custom fields
       const customFields: Record<string, string> = {};
@@ -310,10 +292,10 @@ export async function POST(req: NextRequest) {
       count: leads.length,
       message: `Fetched ${leads.length} unique leads successfully from Google Sheet.`
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json({
       success: false,
-      error: error.message || 'Failed to sync Google Sheet'
+      error: error instanceof Error ? error.message : 'Failed to sync Google Sheet'
     }, { status: 500 });
   }
 }

@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { Lead, UserStaff, CallLog, SheetConfig } from '@/types/crm';
+import { dedupeLeadsByPhone } from './formatters';
 
 const COLLECTIONS = {
   LEADS: 'crm_leads',
@@ -61,14 +62,8 @@ export const subscribeToLeads = (callback: (leads: Lead[]) => void) => {
   }
 };
 
-// Clean 10-digit phone key helper
-const extractPhoneKey = (phone: string): string => {
-  const digits = (phone || '').replace(/\D/g, '');
-  return digits.length >= 10 ? digits.slice(-10) : digits;
-};
-
 export const fetchAllLeadsFromFirestore = async (): Promise<Lead[]> => {
-  const leadMap = new Map<string, Lead>();
+  const allLeads: Lead[] = [];
 
   // 1. Try Cloud Firestore
   try {
@@ -76,10 +71,7 @@ export const fetchAllLeadsFromFirestore = async (): Promise<Lead[]> => {
     const snapshot = await getDocs(q);
     snapshot.forEach((doc) => {
       const item = { id: doc.id, ...doc.data() } as Lead;
-      const key = extractPhoneKey(item.phone) || item.id;
-      if (!leadMap.has(key)) {
-        leadMap.set(key, item);
-      }
+      allLeads.push(item);
     });
   } catch (e) {
     handleFirestoreError(e, 'fetchAllLeadsFromFirestore');
@@ -91,15 +83,12 @@ export const fetchAllLeadsFromFirestore = async (): Promise<Lead[]> => {
     const data = await res.json();
     if (data.success && Array.isArray(data.leads)) {
       data.leads.forEach((l: Lead) => {
-        const key = extractPhoneKey(l.phone) || l.id;
-        if (!leadMap.has(key)) {
-          leadMap.set(key, l);
-        }
+        allLeads.push(l);
       });
     }
   } catch (e) {}
 
-  return Array.from(leadMap.values());
+  return dedupeLeadsByPhone(allLeads);
 };
 
 // Remove undefined values and sanitize nested keys for Firestore
@@ -310,22 +299,30 @@ export const fetchAllStaffFromFirestore = async (): Promise<UserStaff[]> => {
 
 export const saveStaffToFirestore = async (staff: UserStaff) => {
   const cleanedStaff = cleanForFirestore(staff);
+  let saved = false;
   // 1. Instant Cloud Firestore save
   try {
     const staffRef = doc(db, COLLECTIONS.STAFF, staff.uid);
     await setDoc(staffRef, cleanedStaff, { merge: true });
+    saved = true;
   } catch (e) {
     handleFirestoreError(e, 'saveStaffToFirestore');
   }
 
   // 2. Instant Server Store sync
   try {
-    await fetch('/api/staff', {
+    const response = await fetch('/api/staff', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'add', staffMember: cleanedStaff })
     });
-  } catch (e) {}
+    const result = await response.json();
+    if (response.ok && result.success) saved = true;
+  } catch (e) {
+    // Firestore may still have saved successfully; only report total failure below.
+  }
+
+  return saved;
 };
 
 export const deleteStaffFromFirestore = async (staffId: string) => {
