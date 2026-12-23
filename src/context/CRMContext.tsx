@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Lead, UserStaff, CallLog, SheetConfig, CallOutcome, LeadStatus, CRMStats } from '@/types/crm';
 import { INITIAL_ADMIN, INITIAL_STAFF, INITIAL_LEADS, INITIAL_CALL_LOGS, INITIAL_SHEET_CONFIG } from '@/lib/mockData';
-import { dedupeLeadsByPhone, isFakeLead, isNewSheetLead } from '@/lib/formatters';
+import { dedupeLeadsByPhone, getLeadPhoneKey, isFakeLead, isNewSheetLead } from '@/lib/formatters';
 import { 
   subscribeToLeads, 
   subscribeToStaff, 
@@ -48,7 +48,7 @@ interface CRMContextType {
   login: (user: UserStaff) => void;
   
   // Lead Operations
-  addLead: (leadData: Omit<Lead, 'id' | 'createdAt' | 'updatedAt' | 'totalCallsCount'>) => Lead;
+  addLead: (leadData: Omit<Lead, 'id' | 'createdAt' | 'updatedAt' | 'totalCallsCount'>) => Lead | null;
   updateLeadStatus: (leadId: string, status: LeadStatus, dealValue?: number) => void;
   bulkUpdateLeadStatus: (leadIds: string[], status: LeadStatus) => void;
   assignLead: (leadId: string, staffId: string | null) => void;
@@ -222,8 +222,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Normalize phone to last-10-digits key for deduplication
   const phoneKey = (phone: string): string => {
-    const digits = (phone || '').replace(/\D/g, '');
-    return digits.length >= 10 ? digits.slice(-10) : digits || phone;
+    return getLeadPhoneKey(phone) || (phone || '').replace(/\D/g, '') || phone;
   };
 
   // Sync / Import Google Sheet â€” idempotent deduplication by phone key
@@ -306,8 +305,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!item.phone || isFakeLead(item)) continue;
         const pKey = phoneKey(item.phone);
 
-        // Use deterministic ID from sync API (lead_sheet_<phoneKey>)
-        const deterministicId = item.id || `lead_sheet_${pKey}`;
+        // Use a deterministic ID so concurrent imports for the same phone converge.
+        const deterministicId = item.id || `lead_phone_${pKey}`;
 
         let assignedId: string | null = null;
         let assignedName: string | undefined = undefined;
@@ -404,13 +403,14 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // âš ï¸ SAFE: Preserves all staff-set statuses, call history, assignments from Firestore
   const cleanAndSyncDatabaseFromSheet = useCallback(async (): Promise<{ totalCleanLeads: number; message: string }> => {
     const now = new Date().toISOString();
+    const spreadsheetId = '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s';
     isSyncingRef.current = true; // ðŸ›‘ Pause Firestore listener to prevent 2084 leads re-pushing
     try {
       // STEP 1: Fetch Google Sheet leads (source of truth for phone numbers & form answers)
       const res = await fetch('/api/sheets/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spreadsheetId: sheetConfigRef.current.spreadsheetId || '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s' })
+        body: JSON.stringify({ spreadsheetId })
       });
       const data = await res.json();
       if (!data.success || !Array.isArray(data.leads)) {
@@ -459,12 +459,19 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       const currentStaffList = rawStaffRef.current.filter(s => !isLegacyMockStaff(s) && s.role === 'staff');
-      const currentConfig = sheetConfigRef.current;
-      const selectedIds = currentConfig.selectedStaffIds || [];
-      
-      const activeStaffPool = currentStaffList.filter(s => 
-        s.isActive && (selectedIds.length === 0 || selectedIds.includes(s.uid))
-      );
+      const targetStaffNames = ['reshamamam', 'afiyamam', 'visal sir'];
+      const activeStaffPool = targetStaffNames
+        .map(name => currentStaffList.find(staff => staff.name.trim().toLowerCase() === name))
+        .filter((staff): staff is UserStaff => Boolean(staff?.isActive));
+
+      if (activeStaffPool.length !== targetStaffNames.length) {
+        return {
+          totalCleanLeads: leads.length,
+          message: 'Sync cancelled: reshama, afiya, and visal sir must all have active staff accounts.'
+        };
+      }
+
+      const selectedStaffIds = activeStaffPool.map(staff => staff.uid);
 
       let distIdx = 0;
       const cleanedList: Lead[] = [];
@@ -478,31 +485,21 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!pKey || seenPhones.has(pKey)) continue;
         seenPhones.add(pKey);
 
-        const deterministicId = `lead_sheet_${pKey}`;
+        const deterministicId = `lead_phone_${pKey}`;
         const existing = existingMap.get(pKey);
+        const assignedStaff = activeStaffPool[distIdx % activeStaffPool.length];
+        distIdx++;
 
         if (existing) {
-          // If existing lead was unassigned or untouched 'new' with 0 calls, assign it
-          const isUnassigned = !existing.assignedTo || existing.assignedTo.trim() === '' || existing.assignedTo.toLowerCase() === 'unassigned';
-          const isUntouchedNew = existing.status === 'new' && (existing.totalCallsCount || 0) === 0;
-          let assignedId = existing.assignedTo;
-          let assignedName = existing.assignedToName;
-
-          if ((isUnassigned || isUntouchedNew) && activeStaffPool.length > 0) {
-            const staff = activeStaffPool[distIdx % activeStaffPool.length];
-            assignedId = staff.uid;
-            assignedName = staff.name;
-            distIdx++;
-          }
-
           // ✅ PRESERVE: Keep all telecaller work (status, calls, notes)
           cleanedList.push({
             ...existing,                        // All staff data: status, calls, notes
-            sheetId: '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s',
+            sheetId: spreadsheetId,
             source: item.source || existing.source || 'flipkart',
-            assignedTo: assignedId || null,
-            assignedToName: assignedName,
-            id: deterministicId,                // Normalize ID
+            assignedTo: assignedStaff.uid,
+            assignedToName: assignedStaff.name,
+            assignedAt: now,
+            id: existing.id,                    // Keep call-log references intact
             name: item.name && item.name !== 'Client' ? item.name : existing.name,
             phone: item.phone || existing.phone,
             email: item.email || existing.email || '',
@@ -514,26 +511,17 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           preservedCount++;
         } else {
           // 🆕 BRAND NEW lead from sheet — assign to staff via round-robin
-          let assignedId: string | null = null;
-          let assignedName: string | undefined = undefined;
-          if (activeStaffPool.length > 0) {
-            const staff = activeStaffPool[distIdx % activeStaffPool.length];
-            assignedId = staff.uid;
-            assignedName = staff.name;
-            distIdx++;
-          }
-
           cleanedList.push({
             id: deterministicId,
-            sheetId: '1IknloStvr9tK1G3V2X6sPVZNjiSqU7S8h1tKZTGKH8s',
+            sheetId: spreadsheetId,
             name: item.name || 'Client',
             phone: item.phone,
             email: item.email || '',
             source: item.source || 'flipkart',
             customFields: item.customFields || {},
-            assignedTo: assignedId,
-            assignedToName: assignedName,
-            assignedAt: assignedId ? now : undefined,
+            assignedTo: assignedStaff.uid,
+            assignedToName: assignedStaff.name,
+            assignedAt: now,
             status: 'new',
             priority: item.priority || 'medium',
             totalCallsCount: 0,
@@ -544,12 +532,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
-      // Retain ONLY manually created CRM leads not in sheet; permanently drop old-sheet archive leads
-      for (const [key, existingLead] of existingMap.entries()) {
-        if (!seenPhones.has(key) && existingLead.source === 'Manual Entry') {
-          seenPhones.add(key);
-          cleanedList.push(existingLead);
-        }
+      if (cleanedList.length !== sheetLeads.length) {
+        return {
+          totalCleanLeads: leads.length,
+          message: `Sync cancelled: ${sheetLeads.length} unique sheet leads produced ${cleanedList.length} clean leads. CRM data was not changed.`
+        };
       }
 
       // STEP 4: Update local state
@@ -564,6 +551,10 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSheetConfig(prev => {
         const updated = {
           ...prev,
+          spreadsheetId,
+          csvUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv`,
+          autoAssignEnabled: true,
+          selectedStaffIds,
           lastSyncAt: now,
           totalImported: cleanedList.length,
         };
@@ -859,8 +850,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const getPhoneKey = (phone: string) => {
-      const digits = (phone || '').replace(/\D/g, '');
-      return digits.length >= 10 ? digits.slice(-10) : digits;
+      return getLeadPhoneKey(phone) || (phone || '').replace(/\D/g, '');
     };
 
     const normalizeName = (name: string) => {
@@ -1130,7 +1120,12 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Add Single Lead
-  const addLead = useCallback((leadData: Omit<Lead, 'id' | 'createdAt' | 'updatedAt' | 'totalCallsCount'>): Lead => {
+  const addLead = useCallback((leadData: Omit<Lead, 'id' | 'createdAt' | 'updatedAt' | 'totalCallsCount'>): Lead | null => {
+    const normalizedPhone = getLeadPhoneKey(leadData.phone);
+    if (normalizedPhone && leads.some(lead => getLeadPhoneKey(lead.phone) === normalizedPhone)) {
+      return null;
+    }
+
     const now = new Date().toISOString();
     let assignedStaffId = leadData.assignedTo;
     let assignedStaffName = leadData.assignedToName;
@@ -1152,7 +1147,9 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const newLead: Lead = {
       ...leadData,
-      id: `lead-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: normalizedPhone
+        ? `lead_phone_${normalizedPhone}`
+        : `lead-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       assignedTo: assignedStaffId || null,
       assignedToName: assignedStaffName || undefined,
       assignedAt: assignedStaffId ? now : undefined,
@@ -1162,7 +1159,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setLeads(prev => {
-      const updated = [newLead, ...prev];
+      const updated = dedupeLeadsByPhone([newLead, ...prev]);
       try {
         localStorage.setItem(STORAGE_KEYS.LEADS, JSON.stringify(updated));
       } catch (e) {}
@@ -1171,7 +1168,7 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     saveLeadToFirestore(newLead);
     return newLead;
-  }, []);
+  }, [leads]);
 
   // Update Lead Status
   const updateLeadStatus = useCallback((leadId: string, status: LeadStatus, dealValue?: number) => {

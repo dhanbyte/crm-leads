@@ -197,16 +197,17 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
     return filteredLeads.slice(start, start + pageSize);
   }, [filteredLeads, safeCurrentPage, pageSize]);
 
-  // Clean & Re-sync Database from Sheet Handler (auto-restores statuses from call logs after)
+  // Replace leads with the connected sheet while preserving matching call history.
   const handleCleanSyncDatabase = async () => {
-    if (confirm("⚡ Re-Sync Google Sheet?\n\nIsse active Google Sheet se saare real leads fetch honge, aur koi bhi purana/duplicate data hat jayega.\n\n✅ Aapki calling history, staff-set statuses & assignments SAFE rahengi.")) {
+    if (confirm("⚡ Replace CRM leads with the connected Google Sheet?\n\nOnly valid, unique leads from this sheet will remain. All other leads, including manual entries, will be removed. Matching leads keep their status and call history, but assignments will be redistributed equally among reshamamam, afiyamam, and visal sir.")) {
       setIsSyncingClean(true);
-      const res = await cleanAndSyncDatabaseFromSheet();
-      // Auto-restore any statuses that may have been reset during sync
-      const restoreRes = await restoreStatusesFromCallLogs();
-      setIsSyncingClean(false);
-      setQuickAssignNotice(`${res.message}${restoreRes.restoredCount > 0 ? ` (${restoreRes.restoredCount} statuses restored)` : ''}`);
-      setTimeout(() => setQuickAssignNotice(null), 10000);
+      try {
+        const res = await cleanAndSyncDatabaseFromSheet();
+        setQuickAssignNotice(res.message);
+        setTimeout(() => setQuickAssignNotice(null), 10000);
+      } finally {
+        setIsSyncingClean(false);
+      }
     }
   };
 
@@ -438,7 +439,7 @@ export const LeadsTable: React.FC<LeadsTableProps> = ({ searchQuery = '' }) => {
                 disabled={isSyncingClean}
                 onClick={handleCleanSyncDatabase}
                 className="flex items-center gap-1.5 rounded-2xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 shadow-xs hover:bg-emerald-100 active:scale-95 transition-all disabled:opacity-50"
-                title="Fetch real leads from Google Sheet, purge duplicates and fake numbers"
+                title="Keep only valid unique leads from the sheet and redistribute them to the selected team"
               >
                 <RefreshCw className={`h-3.5 w-3.5 text-emerald-600 ${isSyncingClean ? 'animate-spin' : ''}`} />
                 <span>{isSyncingClean ? 'Syncing...' : '⚡ Clean & Sync Sheet'}</span>

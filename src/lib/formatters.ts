@@ -269,6 +269,11 @@ export function isFakeLead(lead?: Partial<Lead> | null): boolean {
   return false;
 }
 
+export function getLeadPhoneKey(phone?: string | null): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  return digits.length >= 8 ? digits.slice(-10) : '';
+}
+
 /** Collapse duplicate phone records while retaining the record with the most staff work. */
 export function dedupeLeadsByPhone(leads: Lead[]): Lead[] {
   const priority: Record<string, number> = {
@@ -279,8 +284,7 @@ export function dedupeLeadsByPhone(leads: Lead[]): Lead[] {
 
   for (const lead of leads) {
     if (isFakeLead(lead)) continue;
-    const digits = (lead.phone || '').replace(/\D/g, '');
-    const key = digits.length >= 8 ? digits.slice(-10) : `id:${lead.id}`;
+    const key = getLeadPhoneKey(lead.phone) || `id:${lead.id}`;
     const existing = byKey.get(key);
     if (!existing) {
       byKey.set(key, lead);

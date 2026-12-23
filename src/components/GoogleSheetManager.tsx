@@ -54,9 +54,10 @@ export const GoogleSheetManager: React.FC = () => {
   const selectedStaffIds = sheetConfig.selectedStaffIds || [];
   const staffMembers = allStaff.filter(s => s.role === 'staff');
 
-  // Only real Google Sheet leads (identified by id prefix or source)
+  // Only real Google Sheet leads (identified by sheet ID, legacy ID prefix, or source)
   const sheetLeads = leads.filter(l =>
     (l.id && l.id.startsWith('lead_sheet_')) ||
+    Boolean(l.sheetId) ||
     /amazon|ecommerce|privry|ecomm|seller lead form|google sheet/i.test(l.source || '')
   );
 

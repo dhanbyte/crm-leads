@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getLeadPhoneKey } from '@/lib/formatters';
 
 // Standardize phone number for clean storage & matching
 function normalizePhone(raw: string): string {
@@ -23,11 +24,7 @@ function normalizePhone(raw: string): string {
 }
 
 function getPhoneKey(phone: string): string {
-  const digits = (phone || '').replace(/\D/g, '');
-  if (digits.length >= 10) {
-    return digits.slice(-10);
-  }
-  return digits || phone;
+  return getLeadPhoneKey(phone);
 }
 
 // Strict check to discard fake, invalid, or test numbers
@@ -270,7 +267,7 @@ export async function POST(req: NextRequest) {
       const priority = (['low', 'medium', 'high'].includes(rawPriority) ? rawPriority : undefined);
 
       leads.push({
-        id: `lead_sheet_${phoneKey}`,
+        id: `lead_phone_${phoneKey}`,
         name,
         phone: cleanPhone,
         email: email || undefined,

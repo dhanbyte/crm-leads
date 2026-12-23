@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Lead } from '@/types/crm';
-import { dedupeLeadsByPhone } from '@/lib/formatters';
+import { dedupeLeadsByPhone, getLeadPhoneKey } from '@/lib/formatters';
 
 let globalLeadsStore: Lead[] = [];
 
@@ -24,9 +24,9 @@ export async function POST(req: NextRequest) {
 
     if (body.action === 'upsert_single' && body.lead) {
       const target = body.lead as Lead;
-      const targetPhoneKey = (target.phone || '').replace(/\D/g, '').slice(-10);
+      const targetPhoneKey = getLeadPhoneKey(target.phone);
       const idx = globalLeadsStore.findIndex(l =>
-        l.id === target.id || Boolean(targetPhoneKey && (l.phone || '').replace(/\D/g, '').slice(-10) === targetPhoneKey)
+        l.id === target.id || Boolean(targetPhoneKey && getLeadPhoneKey(l.phone) === targetPhoneKey)
       );
       if (idx >= 0) {
         globalLeadsStore[idx] = { ...globalLeadsStore[idx], ...target };

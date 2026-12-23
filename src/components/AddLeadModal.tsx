@@ -37,7 +37,7 @@ export const AddLeadModal: React.FC = () => {
 
     const assignedStaff = allStaff.find(s => s.uid === assignedTo);
 
-    addLead({
+    const createdLead = addLead({
       name: name.trim(),
       phone: phone.trim(),
       email: email.trim() || undefined,
@@ -49,6 +49,11 @@ export const AddLeadModal: React.FC = () => {
       dealValue: dealValue ? Number(dealValue) : undefined,
       customFields,
     });
+
+    if (!createdLead) {
+      alert('A lead with this phone number already exists. Please check the existing lead before creating another.');
+      return;
+    }
 
     setIsAddLeadModalOpen(false);
     setName('');
